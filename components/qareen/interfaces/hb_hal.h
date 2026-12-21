@@ -257,8 +257,16 @@ hb_result_t hb_hal_radio_wifi_start(const hb_lease_t *lease);
 hb_result_t hb_hal_radio_wifi_stop(const hb_lease_t *lease);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
-// Passive monitoring: frames go to the callback, nothing is transmitted.
-hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi));
+// Passive monitoring: frames go to the callback, nothing is transmitted. The callback carries the frame's own
+// channel, read from the radio's per-frame metadata: a monitor that hops cannot tell which dwell a frame arrived
+// on from its own state, because the receiver has moved on by the time the callback runs.
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
+                                   void (*cb)(const uint8_t *frame, int len, int8_t rssi, uint8_t channel));
+/* Channel hopping for the passive monitor: only the capture holder may move the receiver, and only while it holds
+ * capture, and only to a channel the current region allows. The note on the defense page described a sweep that
+ * nothing performed until this call existed (QAR-H07). Receive-only: setting the channel transmits nothing. */
+hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel);
+uint8_t hb_hal_wifi_channel(void);   /* 0 until a holder sets one */
 
 // --- ble ---------------------------------------------------------------------
 bool hb_hal_ble_present(void);

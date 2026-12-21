@@ -4,6 +4,7 @@
 #include "hb_effect_id.h"
 #include "hb_log.h"
 #include "hb_rsn.h"
+#include "hb_region.h"
 #include "hb_detect.h"
 #include "hb_findings.h"
 #include "hb_screens.h"
@@ -19,8 +20,8 @@
 // 170 px board, and the rows and the button need the room it was taking.
 #define DEFENSE_NOTE \
     "Receive only: these are the frames this radio can hear. It cannot see a network " \
-    "it is out of range of, and it transmits nothing. One sweep is 13 channels at a " \
-    "400 ms dwell, 5.2 s per cycle, so a 1 s burst is heard on about 27% of sweeps. " \
+    "it is out of range of, and it transmits nothing. One sweep is every channel the " \
+    "region allows, 400 ms each, so a 1 s burst is heard on only part of a sweep. " \
     "Loss inside the radio itself cannot be measured from here; only our own drops are."
 
 #define MAX_SSID 10
@@ -32,7 +33,9 @@
 typedef struct { uint8_t bssid[6]; uint8_t n; } bss_seen_t;
 static bss_seen_t s_bss[MAX_BSS];
 static volatile int s_nbss;
-static volatile uint32_t s_deauth, s_beacon, s_frames, s_twin;
+static volatile uint32_t s_deauth, s_beacon, s_probe, s_frames, s_twin;
+static volatile uint8_t s_channel;
+static volatile uint32_t s_hop_errors;
 static volatile uint8_t s_pmf_capable, s_pmf_required, s_sae;
 static uint32_t s_seen_at_poll;
 static uint8_t s_idle_polls;
@@ -60,15 +63,16 @@ static uint32_t now_ms(void)
 
 // Runs in the Wi-Fi task: counters and fixed buffers only, no allocation,
 // no logging, no LVGL.
-static void frame_cb(const uint8_t *f, int len, int8_t rssi)
+static void frame_cb(const uint8_t *f, int len, int8_t rssi, uint8_t channel)
 {
     (void)rssi;
     if (len < 24) return;
     s_frames++;
     uint16_t fc = (uint16_t)(f[0] | (f[1] << 8));
     uint8_t type = (fc >> 2) & 3, sub = (fc >> 4) & 0xF;
-    if (type == 2 && len >= 24) {
-        // Data frame: address 1 is the receiver, 2 the transmitter, 3 the BSS.
+    if (type == 2 && len >= 24 && !(fc & 0x0100)) {
+        // Data frame, not ToDS: address 3 is the BSS. With ToDS set it is the
+        // destination, and counting it as a BSS invents networks that are not there.
         const uint8_t *bss = f + 16;
         const uint8_t *tx = f + 10;
         for (int k = 0; k < s_nbss; k++) {
@@ -89,6 +93,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 
     if (sub == 12 || sub == 10) { s_deauth++; }            // deauth / disassoc
     else if (sub == 8 && len >= 38) { s_beacon++; }        // beacon
+    else if (sub == 4) { s_probe++; }                      // probe request: the flood rule's input
     else return;
 
     /* The rules are the engine's, not this file's. It parses the same frame the
@@ -101,7 +106,9 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
          * would say nothing - a heading that says the device detects, over a count that had already decided what
          * counts. The store keeps a bounded ring of the full findings and an exact count per rule. */
         hb_finding_t found[HB_RULE_COUNT];
-        const size_t nf = hb_detect_feed_raw(f, (size_t)len, rssi, 0, now_ms(),
+        /* QAR-H07: probe requests used to return above this point, so the probe-flood rule existed and no frame could
+         * ever feed it. The channel is the frame's own, not the zero every finding used to carry. */
+        const size_t nf = hb_detect_feed_raw(f, (size_t)len, rssi, channel, now_ms(),
                                              found, sizeof found / sizeof found[0]);
         for (size_t k = 0; k < nf; k++) {
             hb_findings_add(&found[k], now_ms());
@@ -175,7 +182,9 @@ static hb_result_t start_monitor(void)
         (void)hb_app_refuse(what);
         return ar;
     }
-    s_deauth = s_beacon = s_frames = s_twin = 0;
+    s_deauth = s_beacon = s_probe = s_frames = s_twin = 0;
+    s_channel = 0;
+    s_hop_errors = 0;
     hb_findings_reset();
     s_pmf_capable = s_pmf_required = s_sae = 0;
     s_nssid = 0;
@@ -187,8 +196,21 @@ static hb_result_t start_monitor(void)
         if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "defense");
         return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
+    /* The sweep starts here, on the band's first channel. A monitor that cannot move the receiver is not sweeping, and
+     * refusing is better than a page that describes a sweep while hearing one channel. */
+    {
+        const hb_region_policy_t *pol = hb_region_policy(hb_region_current());
+        if (hb_hal_wifi_set_channel("defense", pol->chan_min) != HB_OK) {
+            hb_hal_wifi_promiscuous("defense", false, NULL);
+            if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "defense");
+            return hb_app_refuse("the receiver channel, which would not move");
+        }
+        s_channel = pol->chan_min;
+    }
     s_monitoring = true;
-    HB_LOGI("defense", "passive monitor started");
+    HB_LOGI("defense", "passive monitor started, sweeping %u channels (%s)",
+            (unsigned)hb_region_channel_count(hb_region_current()),
+            hb_region_policy(hb_region_current())->name);
     return HB_OK;
 }
 
@@ -198,6 +220,22 @@ static void stop_monitor(void)
     hb_hal_wifi_promiscuous("defense", false, NULL);
     if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "defense");
     s_monitoring = false;
+    s_channel = 0;
+}
+
+/* The sweep the note describes. The band is the region's, not a literal: on the fail-closed default the allowed set is
+ * narrower than thirteen, and a hop that counts a fixed width spends dwells where this design may not sit. A hop that
+ * fails is counted and the sweep moves on - retrying one dead channel stalls it, and a sweep that has stopped moving
+ * must not look like one that is running. */
+static void hop_channel(void)
+{
+    if (!s_monitoring) return;
+    const uint8_t next = hb_region_next_channel(hb_region_current(), s_channel);
+    if (hb_hal_wifi_set_channel("defense", next) == HB_OK) s_channel = next;
+    else {
+        s_hop_errors++;
+        s_channel = next;
+    }
 }
 
 /* Q616: the list this page draws into must not outlive the list. The poll timer fires every 600 ms and refresh()
@@ -251,6 +289,12 @@ static void refresh(void)
     else if (s_idle_polls >= 2) snprintf(b, sizeof(b), "MONITORING, NO FRAMES");
     else snprintf(b, sizeof(b), "MONITORING");
     drow(s_list, "State", b, !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
+    if (s_monitoring) {
+        snprintf(b, sizeof(b), "%u of %u%s", (unsigned)hb_hal_wifi_channel(),
+                 (unsigned)hb_region_channel_count(hb_region_current()),
+                 s_hop_errors ? " (hop errors)" : "");
+        drow(s_list, "Channel", b, s_hop_errors ? HB_C_WARN : HB_C_TXT);
+    }
     // Frames and our own drops on one row: the count is only worth reading next
     // to what this callback threw away to keep it.
     uint32_t cap_frames = 0, cap_drops = 0;
@@ -362,7 +406,7 @@ static void refresh(void)
     hb_app_list_more(s_list, "More SSIDs", s_nssid < 3 ? s_nssid : 3, s_nssid);
 }
 
-static void poll_cb(lv_timer_t *t) { (void)t; refresh(); }
+static void poll_cb(lv_timer_t *t) { (void)t; hop_channel(); refresh(); }
 
 static void page_fill(void);
 

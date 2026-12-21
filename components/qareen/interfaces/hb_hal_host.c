@@ -2,6 +2,7 @@
 // It is compiled out of the device firmware entirely.
 #ifdef HB_HOST_BUILD
 #include "hb_hal.h"
+#include "../src/core/hb_region.h"
 #include "hb_board_profile.h"
 #include "hb_pn532.h"
 #include <string.h>
@@ -217,11 +218,28 @@ static hb_result_t cap_drop(const char *owner)
     return r;
 }
 
-hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *, int, int8_t))
+/* The sweep, in the harness: the same rule as the device - the capture holder, and a channel the region allows - so a
+ * page that draws "N of M" draws a number this build actually set rather than a fixture. */
+static uint8_t s_channel;
+
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
+                                   void (*cb)(const uint8_t *, int, int8_t, uint8_t))
 {
     (void)cb;
-    return on ? cap_take(owner) : cap_drop(owner);
+    if (!on) { s_channel = 0; return cap_drop(owner); }
+    return cap_take(owner);
 }
+
+hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
+{
+    if (!owner || !owner[0] || channel < 1) return HB_ERR_ARG;
+    if (!hb_region_channel_allowed(hb_region_current(), channel)) return HB_ERR_PERM;
+    if (!cap_hold_find(owner)) return HB_ERR_BUSY;
+    s_channel = channel;
+    return HB_OK;
+}
+
+uint8_t hb_hal_wifi_channel(void) { return s_channel; }
 /* The IR front end is not a host stub: hb_hal_ir.c is compiled into the render and
  * defines these, because the gate, the lease and the outcome record around a
  * transmit are the same code on both targets and the branch that added them was

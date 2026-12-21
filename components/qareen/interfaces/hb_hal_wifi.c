@@ -15,6 +15,7 @@
 #include "esp_event.h"
 #include "freertos/semphr.h"
 #include "../src/core/hb_log.h"
+#include "../src/core/hb_region.h"
 
 #define MAX_AP 24
 static bool s_init;
@@ -209,7 +210,7 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max)
     return n;
 }
 
-static void (*s_prom_cb)(const uint8_t *frame, int len, int8_t rssi);
+static void (*s_prom_cb)(const uint8_t *frame, int len, int8_t rssi, uint8_t channel);
 
 static volatile bool s_in_cb;
 static volatile uint32_t s_cap_frames, s_cap_drops;
@@ -226,7 +227,10 @@ static void prom_cb(void *buf, wifi_promiscuous_pkt_type_t type)
     s_in_cb = true;
     const wifi_promiscuous_pkt_t *p = (const wifi_promiscuous_pkt_t *)buf;
     s_cap_frames++;
-    s_prom_cb(p->payload, (int)p->rx_ctrl.sig_len, (int8_t)p->rx_ctrl.rssi);
+    /* sig_len counts the 4-byte FCS, which is not an element: handed to the parser it invents a trailing SSID or RSN
+     * element out of a checksum. The channel is the frame's own, not whatever the sweep has moved to since. */
+    const int len = p->rx_ctrl.sig_len >= 4 ? (int)p->rx_ctrl.sig_len - 4 : 0;
+    s_prom_cb(p->payload, len, (int8_t)p->rx_ctrl.rssi, (uint8_t)p->rx_ctrl.channel);
     s_in_cb = false;
     (void)type;
 }
@@ -354,14 +358,33 @@ fail:
 
 uint32_t hb_hal_wifi_csi_count(void) { return s_csi_count; }
 
+static volatile uint8_t s_channel;
+
+hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
+{
+    if (!owner || !owner[0] || channel < 1) return HB_ERR_ARG;
+    /* Region compliance by design: an unknown domain fails closed to the restrictive channel set until a domain is
+     * positively configured, so a sweep cannot spend dwells where this design is not allowed to sit. */
+    if (!hb_region_channel_allowed(hb_region_current(), channel)) return HB_ERR_PERM;
+    if (hb_hal_radio_killed()) return HB_ERR_BUSY;
+    if (!cap_hold_find(owner)) return HB_ERR_BUSY;   /* not the capture holder */
+    if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
+    if (esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE) != ESP_OK) return HB_ERR;
+    s_channel = channel;
+    return HB_OK;
+}
+
+uint8_t hb_hal_wifi_channel(void) { return s_channel; }
+
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
-                                   void (*cb)(const uint8_t *frame, int len, int8_t rssi))
+                                   void (*cb)(const uint8_t *frame, int len, int8_t rssi, uint8_t channel))
 {
     if (!on) {
         const hb_result_t rel = cap_drop(owner);
         if (rel != HB_OK) return rel;
         esp_wifi_set_promiscuous(false);
         s_prom_cb = NULL;
+        s_channel = 0;
         return HB_OK;
     }
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
