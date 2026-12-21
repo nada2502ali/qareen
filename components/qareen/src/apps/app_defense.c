@@ -18,9 +18,14 @@
 
 // The receive-only caveat, in the list rather than beside it: it is nine lines on a
 /* A13: the sweep's dwell, in one place. The page's note says "400 ms each" and the hop timer said 600,
- * so the sentence a person reads about the sweep was not the sweep: the note is the approved copy and it
- * is what the product claims, so the timer is what moves. Both now come from this number, and the
- * nfc-style gate `defense-dwell` reads the note's own words and compares them with it. */
+ * so the sentence a person reads about the sweep was not the sweep. Both come from this number now, and
+ * the gate `defense-dwell` reads the note's own words and compares them with it.
+ *
+ * This is a detection parameter that happens to be drawn as copy, not copy that happens to be drawn as a
+ * detection parameter. How long the receiver sits on a channel decides what it catches, so when a module
+ * has a reason to want a different dwell - the deauth and tracker work, or anything the research list
+ * brings - the number moves for that reason and the sentence moves with it. An approved sentence must not
+ * pin a detection parameter. */
 #define DEFENSE_HOP_MS 400
 
 // 170 px board, and the rows and the button need the room it was taking.
