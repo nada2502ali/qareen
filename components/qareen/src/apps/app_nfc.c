@@ -26,12 +26,26 @@
 #define NFC_STATE_MUTE  3
 #define NFC_STATE_NONE  4
 #define NFC_STATE_NOPATH 5
+/* A2: the radio was never taken, so no poll went out. It used to share NFC_STATE_MUTE with the reader that
+ * answered nothing, and the page then said "THE POLL WENT OUT AND NO FRAME CAME BACK" and "CHECK THE PART ON
+ * THE BUS" - blaming the PN532 for a gate refusal or for another app holding the radio. Same class as Q364
+ * and Q777 on the defence and csi pages. */
+#define NFC_STATE_NO_RADIO 6
 
 static lv_obj_t *s_page;
 static int s_state = NFC_STATE_PROBE;
 static char s_uid[40];
 
 static void page_fill(void);
+
+/* The state a poll that never happened leaves behind. One place, so the page and the harness's seam cannot
+ * disagree about which state an acquire failure produces - the defect this replaces was that failure sharing
+ * the reader's state, and a seam that set the state itself would have hidden it again. */
+static void radio_not_taken(const char *owner)
+{
+    s_state = NFC_STATE_NO_RADIO;
+    snprintf(s_uid, sizeof s_uid, "%s", owner ? owner : "");
+}
 
 /* The poll, and the sentence each answer earns. The bus is claimed for the duration and a refusal is shown rather
  * than swallowed: "not found" with no explanation is how a bus collision looks to a person. */
@@ -44,8 +58,7 @@ static void poll_cb(lv_event_t *e)
      * poll that ended without giving the radio back. */
     hb_hal_radio_reclaim("nfc-lab", "an NFC poll of this app ended without giving the radio back");
     if (hb_hal_radio_acquire("nfc-lab", HB_RADIO_NFC, HB_EFFECT_RADIO_RX, 0, &lease) != HB_OK) {
-        s_state = NFC_STATE_MUTE;
-        snprintf(s_uid, sizeof s_uid, "%s", hb_hal_radio_owner());
+        radio_not_taken(hb_hal_radio_owner());
         return;
     }
     char uid[40] = "";
@@ -71,6 +84,8 @@ static void poll_cb(lv_event_t *e)
 
 static void state_words(const char **word, const char **l1, const char **l2, uint32_t *col)
 {
+    /* The sentence naming the radio's holder, owned here so the page can hold the pointer after return. */
+    static char s_no_radio[80];
     *col = HB_C_TXT2;
     switch (s_state) {
     case NFC_STATE_CARD:
@@ -88,6 +103,16 @@ static void state_words(const char **word, const char **l1, const char **l2, uin
         *word = "THE READER DID NOT ANSWER";
         *l1 = "THE POLL WENT OUT AND NO FRAME CAME BACK.";
         *l2 = "CHECK THE PART ON THE BUS, THEN POLL AGAIN.";
+        *col = HB_C_WARN;
+        break;
+    case NFC_STATE_NO_RADIO:
+        /* The two facts a person needs: nothing was sent, and who has the radio. The holder's name is
+         * copied into a static of this function because the page keeps the pointers after it returns. */
+        *word = "NO POLL WAS SENT";
+        *l1 = "THIS APP COULD NOT TAKE THE RADIO, SO NOTHING WENT OUT.";
+        if (s_uid[0]) snprintf(s_no_radio, sizeof s_no_radio, "THE RADIO IS HELD BY %s.", s_uid);
+        else snprintf(s_no_radio, sizeof s_no_radio, "NO OWNER IS RECORDED FOR THE RADIO.");
+        *l2 = s_no_radio;
         *col = HB_C_WARN;
         break;
     case NFC_STATE_NONE:
@@ -219,3 +244,21 @@ static const hb_app_t APP = {
 };
 
 void hb_app_nfc_register(void) { hb_app_register(&APP); }
+
+#ifdef HB_HOST_BUILD
+/* The harness's way in: the page's words are chosen from the state, and a sentence is the only thing that can
+ * be wrong about a refusal. This lets a check read the sentence without a display. */
+void hb_app_nfc_words(const char **word, const char **l1, const char **l2, uint32_t *col)
+{
+    state_words(word, l1, l2, col);
+}
+
+/* The two states a check reads: the one an acquire failure produces, and the one a silent reader produces.
+ * Both go through the app's own code rather than setting the number here. */
+void hb_app_nfc_simulate(const char *what, const char *owner)
+{
+    if (what && !strcmp(what, "failed")) { radio_not_taken(owner); return; }
+    s_state = NFC_STATE_MUTE;
+    s_uid[0] = '\0';
+}
+#endif

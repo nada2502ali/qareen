@@ -3250,6 +3250,18 @@ int main(int argc, char **argv)
         hb_time_poll(true);
     }
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
+    /* A2: the NFC page's words for a poll that never happened, so a check can read the sentence. The state
+     * numbers are app_nfc.c's own; 6 is NO_RADIO, the state this app is in when the radio could not be taken. */
+    if (argc > 2 && !strcmp(argv[1], "nfcwords")) {
+        extern void hb_app_nfc_words(const char **w, const char **l1, const char **l2, uint32_t *col);
+        extern void hb_app_nfc_simulate(const char *what, const char *owner);
+        const char *w = "", *l1 = "", *l2 = "";
+        uint32_t col = 0;
+        hb_app_nfc_simulate(argv[2], argc > 3 ? argv[3] : "");
+        hb_app_nfc_words(&w, &l1, &l2, &col);
+        printf("word=%s\nline1=%s\nline2=%s\n", w, l1, l2);
+        return 0;
+    }
     // Docs are generated from the register, never typed beside it: a claim that
     // is refused in code cannot stay described as available in the README.
     if (argc > 1 && !strcmp(argv[1], "claims")) {
