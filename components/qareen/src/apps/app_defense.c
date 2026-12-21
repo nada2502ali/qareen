@@ -330,7 +330,7 @@ static void refresh(void)
     if (s_monitoring && s_frames == 0)
         drow(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
     else
-        drow(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
+        drow(s_list, "Claim", hb_detect_claim_label(hb_detect_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
                    s_deauth ? HB_C_WARN : HB_C_DISABLED);
     /* Q397: every rule carries a false-positive caveat and nothing drew it - the detector could be shown with
      * the caveat built and never with it read, on a device that sells honest records. Drawn only for a rule whose
