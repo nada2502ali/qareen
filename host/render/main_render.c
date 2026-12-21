@@ -1113,6 +1113,24 @@ static lv_obj_t *scroll_ancestor(lv_obj_t *o)
     return NULL;
 }
 
+/* The label whose text starts with a prefix, anywhere under this object. Used to bring a named sentence into
+ * view: the version line sits at the foot of the settings sheet, and a frame of it needs the sheet scrolled to
+ * where that line is, on a board whose panel height nobody wrote down here. */
+static lv_obj_t *find_label_prefix(lv_obj_t *o, const char *prefix)
+{
+    if (o == NULL) return NULL;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        const char *t = lv_label_get_text(o);
+        if (t != NULL && strncmp(t, prefix, strlen(prefix)) == 0) return o;
+    }
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *hit = find_label_prefix(lv_obj_get_child(o, i), prefix);
+        if (hit != NULL) return hit;
+    }
+    return NULL;
+}
+
 static int shown_under(lv_obj_t *o, lv_obj_t *top)
 {
     for (lv_obj_t *p = o; p != NULL; p = lv_obj_get_parent(p)) {
@@ -1345,6 +1363,38 @@ static void dump(const char *name)
             if (px > 0 && (s_page_scroll == 0 || after.y1 == before.y1)) {
                 fprintf(stderr, "render: %s: asked for scroll %d, the region reports %d, and its first child did not move (y %d to %d) - refusing the frame\n",
                         name, px, s_page_scroll, (int)before.y1, (int)after.y1);
+                exit(3);
+            }
+        }
+        /* A named sentence brought into view, instead of an offset chosen per board: HB_SCROLL_TO=Qareen
+         * scrolls the region that holds the label starting with that text until LVGL has the label inside its
+         * window. The settings sheet's last line is the build's version sentence, and a frame of it needs the
+         * sheet at the offset where a person reads it - on the 170-wide panel as much as on the wide ones.
+         * Refused when there is no such label or nothing scrolls, so a frame cannot wear the name of a state
+         * it is not in. */
+        const char *to = getenv("HB_SCROLL_TO");
+        if (to != NULL && to[0]) {
+            lv_obj_t *hit = find_label_prefix(lv_screen_active(), to);
+            if (hit == NULL) {
+                fprintf(stderr, "render: %s: asked to bring \"%s\" into view and no label starts with it - refusing the frame\n",
+                        name, to);
+                exit(3);
+            }
+            lv_obj_t *sc = scroll_ancestor(hit);
+            if (sc == NULL) {
+                fprintf(stderr, "render: %s: \"%s\" is in no scrolling region, so there is nothing to bring into view - refusing the frame\n",
+                        name, to);
+                exit(3);
+            }
+            lv_area_t b0, b1;
+            lv_obj_get_coords(hit, &b0);
+            lv_obj_scroll_to_view(hit, LV_ANIM_OFF);
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_get_coords(hit, &b1);
+            s_page_scroll = (int)lv_obj_get_scroll_y(sc);
+            if (b1.y1 == b0.y1) {
+                fprintf(stderr, "render: %s: \"%s\" did not move when the region was asked to show it (y %d, scroll %d) - refusing the frame\n",
+                        name, to, (int)b0.y1, s_page_scroll);
                 exit(3);
             }
         }
@@ -2084,7 +2134,7 @@ static const scene_t SCENES[] = {
      * sentence has a frame on every board and the 170-wide panel proves the line is not cut there. The
      * scroll is the page's own region, moved by the knob the sweep already uses, and the frame record
      * carries the offset it settled at. */
-    { "07-settings-end",  NULL,        1, 0, NULL, 0, NULL, "HB_SCROLL_PX=4000" },
+    { "07-settings-end",  NULL,        1, 0, NULL, 0, NULL, "HB_SCROLL_TO=Qareen" },
     { "08-capabilities",  NULL,        0, 0, "list" },
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },
