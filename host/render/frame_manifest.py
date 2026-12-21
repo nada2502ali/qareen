@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-def run(root, inventory, expected, update=False):
+def run(root, inventory, expected, update=False, manifest_path=None):
     entries = inventory.read_text(encoding="utf-8").splitlines()
     counts = Counter(entries)
     if len(entries) != expected or len(counts) != expected:
@@ -18,7 +18,9 @@ def run(root, inventory, expected, update=False):
         raise ValueError(f"expected {expected} distinct frames, got {len(entries)} entries, "
                          f"{len(counts)} distinct; duplicates: {duplicates}")
 
-    manifest = root / "frames.sha256"
+    # The baseline lives in the tree, not in the run's output directory: a
+    # baseline under /tmp is a statement about whichever copy ran last.
+    manifest = Path(manifest_path) if manifest_path else root / "frames.sha256"
     baseline = {}
     had_baseline = manifest.exists()
     if had_baseline:
@@ -130,6 +132,7 @@ def run(root, inventory, expected, update=False):
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--update"]
     try:
-        sys.exit(run(Path(args[0]), Path(args[1]), int(args[2]), update="--update" in sys.argv))
+        sys.exit(run(Path(args[0]), Path(args[1]), int(args[2]), update="--update" in sys.argv,
+                     manifest_path=args[3] if len(args) > 3 else None))
     except (OSError, ValueError, IndexError) as e:
         sys.exit(f"FAIL: sweep manifest: {e}")

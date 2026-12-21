@@ -739,5 +739,7 @@ fi
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r "$RENDER" '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 # Compare the exact frame inventory, not every file that happens to survive on disk.
-python3 frame_manifest.py "$ROOT" "$FRAME_LIST" "$n" || exit 1
+# The baseline is the tree's, not the run's: it is committed, so a change to it is a diff somebody reviews.
+TREE=$(cd "$(dirname "$0")/../.." && pwd)
+python3 frame_manifest.py "$ROOT" "$FRAME_LIST" "$n" "$TREE/host/render/frames.sha256" || exit 1
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1
