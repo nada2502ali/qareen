@@ -2,6 +2,7 @@
 #include "hb_claim.h"
 #include "hb_hal.h"
 #include "hb_log.h"
+#include "hb_region.h"
 #include "hb_rsn.h"
 #include "hb_detect.h"
 #include "hb_baseline.h"
@@ -16,8 +17,8 @@
 // 170 px board, and the rows and the button need the room it was taking.
 #define DEFENSE_NOTE \
     "Receive only: these are the frames this radio can hear. It cannot see a network " \
-    "it is out of range of, and it transmits nothing. One sweep is 13 channels at a " \
-    "400 ms dwell, 5.2 s per cycle, so a 1 s burst is heard on about 27% of sweeps. " \
+    "it is out of range of, and it transmits nothing. One sweep is every channel the " \
+    "region allows, 400 ms each, so a 1 s burst is heard on only part of a sweep. " \
     "Loss inside the radio itself cannot be measured from here; only our own drops are."
 
 #define MAX_SSID 10
@@ -194,25 +195,32 @@ static hb_result_t start_monitor(void)
         release_lease();
         return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
-    /* The sweep the note describes starts here: dwell on channel 1, then hop
-     * every 400 ms from the poll timer. A monitor that cannot move the
-     * receiver is not sweeping, and saying so is better than a page that
-     * describes 13 channels while hearing one. */
-    if (hb_hal_wifi_set_channel("defense", 1) != HB_OK) {
+    /* The sweep the note describes starts here: dwell on the band's first
+     * channel, then hop every 400 ms from the poll timer. A monitor that cannot
+     * move the receiver is not sweeping, and saying so is better than a page
+     * that describes a sweep while hearing one channel. */
+    const hb_region_policy_t *pol = hb_region_policy(hb_region_current());
+    if (hb_hal_wifi_set_channel("defense", pol->chan_min) != HB_OK) {
         hb_hal_wifi_promiscuous("defense", false, NULL);
         release_lease();
         return hb_app_refuse("the receiver channel, which would not move");
     }
-    s_channel = 1;
+    s_channel = pol->chan_min;
     s_monitoring = true;
-    HB_LOGI("defense", "passive monitor started, sweeping 13 channels");
+    HB_LOGI("defense", "passive monitor started, sweeping %u channels (%s)",
+            (unsigned)hb_region_channel_count(pol->region), pol->name);
     return HB_OK;
 }
 
 static void hop_channel(void)
 {
     if (!s_monitoring) return;
-    const uint8_t next = (uint8_t)(s_channel % 13 + 1);
+    /* The band is the region's, not a literal: on unknown-restrictive, the
+     * fail-closed default, and on US, the top two channels of the 2.4 GHz band
+     * are outside it, and a hop that counts a fixed width instead of the band's
+     * top spends two dwells of every sweep where the domain does not allow the
+     * receiver to sit. */
+    const uint8_t next = hb_region_next_channel(hb_region_current(), s_channel);
     if (hb_hal_wifi_set_channel("defense", next) == HB_OK) s_channel = next;
     else {
         s_hop_errors++;   /* counted and drawn; a sweep that stopped moving must not look like one */
@@ -282,7 +290,8 @@ static void refresh(void)
     hb_app_row(s_list, "State", b, hb_hal_radio_killed() ? HB_C_DANGER
                : !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
     if (s_monitoring) {
-        snprintf(b, sizeof(b), "%u of 13%s", (unsigned)hb_hal_wifi_channel(),
+        snprintf(b, sizeof(b), "%u of %u%s", (unsigned)hb_hal_wifi_channel(),
+                 (unsigned)hb_region_channel_count(hb_region_current()),
                  s_hop_errors ? " (hop errors)" : "");
         hb_app_row(s_list, "Channel", b, s_hop_errors ? HB_C_WARN : HB_C_TXT);
     }

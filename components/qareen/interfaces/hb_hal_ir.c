@@ -52,26 +52,27 @@ hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
     if (s_last_tx_ms && (int32_t)(now - s_last_tx_ms) < (int32_t)HB_IR_MIN_INTERVAL_MS)
         return HB_ERR_BUSY;
 
-    hb_lease_t lease;
-    hb_result_t r = hb_hal_radio_acquire("ir", HB_RADIO_IR, &lease);
-    if (r != HB_OK) return r;
-
-    /* The gate is asked here, at the one function every IR transmission goes
-     * through, and it writes the authorisation record before the body.
-     * The target descriptor is bound into that authorisation record, so
-     * authorisation and outcome name the same nec:addr+cmd target. The
-     * declaration says this module needs HB_PERM_HW_IR and a confirmed
-     * scope, names a NEC target, and records ir_tx; the gate checks the
-     * register, image, scope, token and grant. C15 stays STUB: no board
-     * names an IR pin and nothing is emitted. */
+    /* The gate is asked first, at the one function every IR transmission goes
+     * through, and it writes the authorisation record before the body. The
+     * order is the point: a lease taken before the gate turns a permission
+     * refusal into "the radio is busy", leaves the gate unasked, and takes the
+     * arbiter away from a monitor that is lawfully listening for a call that was
+     * never going to transmit. The target descriptor is bound into that
+     * authorisation record, so authorisation and outcome name the same
+     * nec:addr+cmd target. The declaration says this module needs
+     * HB_PERM_HW_IR and a confirmed scope, names a NEC target, and records
+     * ir_tx; the gate checks the register, image, scope, token and grant.
+     * C15 stays STUB: no board names an IR pin and nothing is emitted. */
     char desc[48];
     hb_ir_target_describe(target, desc, sizeof desc);
     if (hb_gate_check_desc(HB_EFFECT_IR_TX, HB_AUTH_SCOPE_TOKEN, desc) != HB_GATE_ALLOW) {
         HB_LOGW("ir", "transmit refused by the gate");
-        if (hb_hal_radio_release(&lease) != HB_OK)
-            HB_LOGW("ir", "lease release refused after gate refusal");
         return HB_ERR_PERM;
     }
+
+    hb_lease_t lease;
+    hb_result_t r = hb_hal_radio_acquire("ir", HB_RADIO_IR, &lease);
+    if (r != HB_OK) return r;
 
     hb_effect_proof_t proof;
     memset(&proof, 0, sizeof proof);

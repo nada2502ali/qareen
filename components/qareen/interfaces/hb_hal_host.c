@@ -222,6 +222,8 @@ uint8_t hb_hal_wifi_channel(void) { return s_host_channel; }
  * path the device does instead of a bypass that answered NO_HW. */
 bool hb_hal_nfc_present(void) { return true; }
 hb_result_t hb_hal_nfc_poll(char *u, size_t n) { if (u && n) u[0] = 0; return HB_ERR_NO_HW; }
+/* The host has no IR front end either; hb_sys.c asks this at boot. */
+bool hb_hal_ir_present(void) { return false; }
 bool hb_hal_subghz_present(void) { return true; }
 hb_result_t hb_hal_subghz_status(char *o, size_t n) { snprintf(o, n, "CC1101 answers on SPI, no receive path yet"); return HB_OK; }
 size_t hb_hal_sensor_count(void) { return 2; }

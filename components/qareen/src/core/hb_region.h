@@ -28,6 +28,11 @@ hb_region_t hb_region_current(void);
 void hb_region_set_current(hb_region_t r);
 hb_region_t hb_region_from_code(const char *code); /* "EU","EG","US","JP"; else UNKNOWN */
 bool hb_region_channel_allowed(hb_region_t r, uint8_t channel);
+/* The band a receive sweep may move through, and how wide it is. A sweep that
+ * hops on a literal 13 spends dwells outside the band on every domain that
+ * allows 1 to 11, so the bound lives here and the caller holds no number. */
+uint8_t hb_region_next_channel(hb_region_t r, uint8_t current);
+uint8_t hb_region_channel_count(hb_region_t r);
 /* Clamp a requested TX power to the regional cap. Returns clamped dBm. */
 int8_t hb_region_clamp_tx_dbm(hb_region_t r, int8_t requested_dbm);
 /* Gate declaration for a TX module under this policy: fills the four

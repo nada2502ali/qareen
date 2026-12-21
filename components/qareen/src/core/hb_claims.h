@@ -185,7 +185,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "radio transmit maps to this row, so hb_gate_eval() returns REFUSED_REGISTER before it looks at a scope, a token or a grant (D54).") \
     X("C14", "NFC READ UID",        HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_NFC and a PN532 on the I2C bus", \
-      "hb_hal_nfc_poll() reads one UID. The app has no write path, so a card is never modified.")   \
+      "hb_hal_nfc_poll() returns HB_ERR_NO_HW with no reader and HB_ERR with one: the ISO14443A polling loop is not enabled in this build, so the row is the absence of a read, not a read. The app has no write path, so a card is never modified.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a transmitter and a named IR pin: no profile names a pin", \
       "hb_hal_ir_send_nec_target() has no caller; if called and the gate allows, it records HB_ERR_NO_HW and emits nothing.")   \

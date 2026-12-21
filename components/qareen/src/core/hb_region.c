@@ -33,6 +33,17 @@ bool hb_region_channel_allowed(hb_region_t r,uint8_t channel){
     const hb_region_policy_t *p=hb_region_policy(r);
     return channel>=p->chan_min && channel<=p->chan_max;
 }
+uint8_t hb_region_next_channel(hb_region_t r,uint8_t current){
+    const hb_region_policy_t *p=hb_region_policy(r);
+    /* A channel outside the band, or the top of it, comes back to the first one
+     * the region allows: the sweep wraps at the band, never at a literal. */
+    if(current<p->chan_min||current>=p->chan_max) return p->chan_min;
+    return (uint8_t)(current+1);
+}
+uint8_t hb_region_channel_count(hb_region_t r){
+    const hb_region_policy_t *p=hb_region_policy(r);
+    return (uint8_t)(p->chan_max-p->chan_min+1);
+}
 int8_t hb_region_clamp_tx_dbm(hb_region_t r,int8_t requested_dbm){
     const hb_region_policy_t *p=hb_region_policy(r);
     return requested_dbm>p->max_tx_dbm ? p->max_tx_dbm : requested_dbm;
