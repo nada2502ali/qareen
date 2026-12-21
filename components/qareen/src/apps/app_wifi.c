@@ -266,6 +266,10 @@ static void refresh(void)
 
     // Channel occupancy: how many access points sit on each of the thirteen
     // 2.4 GHz channels, with the selected one in the accent.
+    // A count is not a measurement: an empty channel and a channel nobody
+    // scanned draw the same bar, so this is occupancy by access point count and
+    // not channel analysis. docs/DETECTION-MODULES.md says what building
+    // that would take.
     memset(s_chan, 0, sizeof s_chan);
     for (size_t i = 0; i < n; i++) {
         uint8_t ch = aps[i].channel;
