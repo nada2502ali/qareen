@@ -225,6 +225,13 @@ def extract(files, manifest, into=None):
     """Lay the bundle out as the device's own case tree and return the root."""
     root = into or tempfile.mkdtemp(prefix="qcase-")
     case_id = str(manifest.get("case") or "case")
+    from .caseread import name_ok
+    if not name_ok(case_id):
+        # parse() refuses this through the chain_state name, which is checked against
+        # <case>.json; this is the second lock on the same door, because the case id is
+        # the one manifest value that becomes a path here.
+        raise ValueError("the case id %r is not a plain name; nothing from a bundle is "
+                         "used as a path" % case_id)
     case_dir = os.path.join(root, "cases", case_id)
     for sub in ("", "captures", "metadata"):
         os.makedirs(os.path.join(case_dir, sub), exist_ok=True)

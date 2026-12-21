@@ -20,6 +20,7 @@ import zipfile
 
 from . import keys
 from .bundle import MAGIC as BUNDLE_MAGIC
+from .caseread import name_ok
 from .canon import canon
 
 KIND = "qareen-case-package"
@@ -73,6 +74,19 @@ def build(bundle_path, receipt_paths, pub_path, out_path, created_at="2026-01-01
     return manifest
 
 
+def member_ok(name):
+    """A package member is a relative path of plain names, or it is refused.
+
+    A package is the one artifact this tool accepts from a stranger, and a member
+    name is the only thing in it that decides where bytes land. The rule is the
+    bundle reader's rule, applied to every component: 1..64 bytes of [A-Za-z0-9._-],
+    no "..", nothing absolute, no backslash.
+    """
+    if not isinstance(name, str) or not name or name.startswith("/") or "\\" in name:
+        return False
+    return all(name_ok(part) for part in name.split("/"))
+
+
 def open_package(path, into=None):
     """Extract a package and check it against its own manifest.
 
@@ -98,12 +112,23 @@ def open_package(path, into=None):
             for name in names:
                 if name == "manifest.json":
                     continue
+                if not member_ok(name):
+                    problems.append("the package holds %r, which is not a plain file name: nothing "
+                                    "from a package is ever used as a path" % name)
                 if name not in listed:
                     problems.append("the package holds %s, which its manifest does not list" % name)
             for f in manifest.get("files", []):
                 name = f.get("name", "")
+                if not member_ok(name):
+                    problems.append("the manifest names %r, which is not a plain file name: "
+                                    "nothing from a package is ever used as a path" % name)
+                    continue
                 if name not in names:
                     problems.append("the manifest lists %s, the package does not hold it" % name)
+                    continue
+                if problems:
+                    # A name rule that has already failed is a reason to write nothing at all,
+                    # not to write the members that happened to pass.
                     continue
                 data = z.read(name)
                 if hashlib.sha256(data).hexdigest() != f.get("sha256"):

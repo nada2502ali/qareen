@@ -685,6 +685,8 @@ def bundles_and_packages(tmp):
         print("  skip  packages need cryptography for the station key")
         return
 
+    import zipfile
+
     print("  a package, and the fingerprint it cannot do without")
     keys_dir = os.path.join(tmp, "pkgkeys")
     ledger = os.path.join(tmp, "pkgledger.jsonl")
@@ -722,8 +724,33 @@ def bundles_and_packages(tmp):
     check("a package signed by another key fails against the held fingerprint", code == 1)
     check("C20 says which key signed it", line_status(out, "C20") == "FAIL")
 
+    print("  a package whose member names a path outside the extraction root")
+    evil = os.path.join(tmp, "escape.qpkg")
+    escaped = os.path.join(tempfile.gettempdir(), "ESCAPED-BY-PACKAGE.txt")
+    if os.path.exists(escaped):
+        os.remove(escaped)
+    payload = b"this file must never be written\n"
+    with zipfile.ZipFile(pkg) as zin:
+        man = json.loads(zin.read("manifest.json"))
+        bodies = {i.filename: zin.read(i.filename) for i in zin.infolist()}
+    man["files"].append({"name": "../ESCAPED-BY-PACKAGE.txt",
+                         "sha256": hashlib.sha256(payload).hexdigest(),
+                         "bytes": len(payload)})
+    from qareen_station.canon import canon
+    with zipfile.ZipFile(evil, "w") as zout:
+        zout.writestr("manifest.json", canon(man))
+        for name, data in bodies.items():
+            if name != "manifest.json":
+                zout.writestr(name, data)
+        zout.writestr("../ESCAPED-BY-PACKAGE.txt", payload)
+    code, out = cli("verify", evil, "--expect-fingerprint", fp)
+    check("a package with a traversing member name is refused", code == 1, str(code))
+    check("C01 names it rather than passing", line_status(out, "C01") == "FAIL")
+    check("the refusal says nothing from a package is used as a path",
+          "nothing from a package is ever used as a path" in out, out.strip()[-300:])
+    check("and nothing was written outside the extraction root", not os.path.exists(escaped))
+
     print("  a package with a member swapped")
-    import zipfile
     bad_pkg = os.path.join(tmp, "swapped.qpkg")
     with zipfile.ZipFile(pkg) as zin, zipfile.ZipFile(bad_pkg, "w") as zout:
         for item in zin.infolist():
