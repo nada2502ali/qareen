@@ -352,7 +352,10 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
 
     const char *cid = hb_gate_effect_claim(e);
     const hb_claim_t *cl = cid ? hb_claim_by_id(cid) : NULL;
-    if (cl && cl->decision == HB_DEC_REFUSED) return HB_GATE_REFUSED_REGISTER;
+    /* A row whose code is absent refuses exactly as a refused row does: a request that names an
+     * effect this build does not contain must still get a decision, not a crash and not a silence. */
+    if (cl && (cl->decision == HB_DEC_REFUSED || cl->decision == HB_DEC_ABSENT))
+        return HB_GATE_REFUSED_REGISTER;
 
 
     // A manifest that is absent is a state the boot page states, and a board

@@ -52,11 +52,13 @@ static void page_init(lv_obj_t *parent)
 /* Q789: this page's own words, once each. The draw sites below and the harness's expectation use these, so there is
  * nothing for a copy to drift from. */
 static const char *const CAPS_TITLE = "CAPABILITIES";
+static const char *const SEC_ABSENT = "NOT PRESENT";
 static const char *const SEC_REFUSED = "REFUSED";
 static const char *const SEC_GATED = "GATED";
 static const char *const SEC_NEEDS = "WHAT IT NEEDS";
 #ifdef HB_HOST_BUILD
 const char *hb_caps_title(void) { return CAPS_TITLE; }
+const char *hb_caps_section_absent(void) { return SEC_ABSENT; }
 const char *hb_caps_section_refused(void) { return SEC_REFUSED; }
 const char *hb_caps_section_gated(void) { return SEC_GATED; }
 const char *hb_caps_section_needs(void) { return SEC_NEEDS; }
@@ -189,8 +191,10 @@ void hb_screen_caps_build(lv_obj_t *parent)
          * row's own state word said STUB (Q54): the one screen whose job is to
          * say what the device does was claiming two capabilities it does not
          * have. STUB is its own count and its own section. */
-        snprintf(line, sizeof line, "%d refused, %d gated, %d stub, %d built",
-                 count_decision(HB_DEC_REFUSED), count_decision(HB_DEC_GATED),
+        /* A fifth count, because a fifth decision exists: a row whose code is not in this build is not a
+         * refusal by the device and must not be counted as one. The parts still add up to the rows. */
+        snprintf(line, sizeof line, "%d absent, %d refused, %d gated, %d stub, %d built",
+                 count_decision(HB_DEC_ABSENT), count_decision(HB_DEC_REFUSED), count_decision(HB_DEC_GATED),
                  count_decision(HB_DEC_STUB), count_decision(HB_DEC_BUILT));
         lv_obj_t *cnt = hb_label(parent, line, HB_C_TXT2, hb_fonts()->f_xs);
         /* Four counts make the line 196 px wide, which is 26 px more than a
@@ -206,9 +210,20 @@ void hb_screen_caps_build(lv_obj_t *parent)
 
     const bool two = list_needs_two_lines(parent);
 
-    section(parent, SEC_REFUSED);
+    /* The rows whose code is not here at all, under a heading that says so. They are listed rather than
+     * dropped: a person holding the device should be able to read that it does not do this, and a row that
+     * vanished would read as a capability that was never claimed. */
+    section(parent, SEC_ABSENT);
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
-        if (hb_claims[i].decision == HB_DEC_REFUSED) claim_row(parent, &hb_claims[i], two);
+        if (hb_claims[i].decision == HB_DEC_ABSENT) claim_row(parent, &hb_claims[i], two);
+
+    /* The heading is drawn only when a row sits under it: after the offence strip no capability is built and
+     * then refused, so an empty REFUSED heading would be a heading a reader fills in for themselves. */
+    if (count_decision(HB_DEC_REFUSED) > 0) {
+        section(parent, SEC_REFUSED);
+        for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
+            if (hb_claims[i].decision == HB_DEC_REFUSED) claim_row(parent, &hb_claims[i], two);
+    }
 
     section(parent, SEC_GATED);
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)

@@ -41,7 +41,8 @@ typedef enum {
     HB_CAP_PROVEN = 0,   /* ON HARDWARE + READ BACK: observed, with a record */
     HB_CAP_UNVERIFIED,   /* the call returned, the effect was not read back */
     HB_CAP_UNPROVEN,     /* implemented or gated, never exercised on hardware */
-    HB_CAP_REFUSED,      /* will not be built or offered */
+    HB_CAP_REFUSED,      /* built and declined: the device will not do it */
+    HB_CAP_ABSENT,       /* the code is not in this build at all */
 } hb_cap_state_t;
 
 typedef enum {
@@ -59,7 +60,8 @@ typedef enum {
     HB_DEC_BUILT = 0,    /* the code path exists in this tree and does its work */
     HB_DEC_STUB,         /* the code exists and does nothing behind the claim */
     HB_DEC_GATED,        /* exists, and refuses to act without a confirmed scope */
-    HB_DEC_REFUSED,      /* not built, and will not be */
+    HB_DEC_REFUSED,      /* built and refused: the device declines it */
+    HB_DEC_ABSENT,       /* the code is not in this build: there is nothing to refuse */
 } hb_decision_t;
 
 typedef enum {
@@ -96,6 +98,7 @@ static inline const char *hb_cap_state_short(hb_cap_state_t s)
     case HB_CAP_UNVERIFIED: return "UNVER";
     case HB_CAP_UNPROVEN:   return "UNPROV";
     case HB_CAP_REFUSED:    return "REFUSED";
+    case HB_CAP_ABSENT:     return "ABSENT";
     default:                return "?";
     }
 }
@@ -107,6 +110,7 @@ static inline const char *hb_cap_state_name(hb_cap_state_t s)
     case HB_CAP_UNVERIFIED: return "NOT VERIFIED";
     case HB_CAP_UNPROVEN:   return "UNPROVEN";
     case HB_CAP_REFUSED:    return "REFUSED";
+    case HB_CAP_ABSENT:     return "NOT PRESENT";
     default:                return "--";
     }
 }
@@ -131,6 +135,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
     case HB_DEC_STUB:    return "STUB";
     case HB_DEC_GATED:   return "GATED";
     case HB_DEC_REFUSED: return "REFUSED";
+    case HB_DEC_ABSENT:  return "ABSENT";
     default:             return "BUILT";
     }
 }
@@ -185,7 +190,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C12", "SUB-GHZ RX",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a sub-GHz radio on the SPI bus: hb_hal_board probes the chip's VERSION register and reports the module when it answers, and hb_hal_subghz_present() answers that probe - so on a board with a working radio it is true. There is no receive path in this build", \
       "the app draws module status and nothing else. No frame path is written, so the claim is the absence of a receiver, not a receive.")   \
-    X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing reaches it: the register is read before any other input", \
       "radio transmit maps to this row, so hb_gate_eval() returns REFUSED_REGISTER before it looks at a scope, a token or a grant (D54).") \
     X("C14", "NFC READ UID",        HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
@@ -202,13 +207,13 @@ static inline const char *hb_decision_name(hb_decision_t d)
     /* UI-COPY-01 item 1: the sentence under the title is read by a person on the glass, so it names nothing from the
      * source. The audit detail it used to carry lives here: no function implements this, and hb_gate_eval() returns
      * REFUSED_REGISTER for the deauth class (register B1, D54). */                            \
-    X("C17", "DEAUTH",              HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C17", "DEAUTH",              HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it", \
       "Nothing here sends a deauthentication frame.") \
-    X("C18", "JAMMING",             HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C18", "JAMMING",             HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it", \
       "no function implements it. The jam class is refused by the register whatever the operator holds.") \
-    X("C19", "CREDENTIAL CAPTURE",  HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C19", "CREDENTIAL CAPTURE",  HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it", \
       "no function implements it. Capturing a password is refused rather than gated, because the person it belongs to never consented.") \
     /* evidence */                                                                          \
@@ -220,23 +225,23 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C20", "EVIDENCE CHAIN",      HB_DEC_BUILT, HB_EVID_SIMULATED, HB_RB_NONE, 0, NULL, NULL, \
       "a writable store for the record, and a clock to date it", \
       "hb_chain_append() hash-links each record. hb_evidence_verify() recomputes the chain from the card, re-hashes every artifact, checks the index against it and compares the result with the saved head, and the console's verify command runs it (hb_console.c:215) - on demand only: nothing verifies on the write path or when a case is opened. The path is exercised against the host harness (test_crypto.c holds hb_chain_verify to an intact, a reordered, a truncated and a tampered chain; test_chain_legacy.c, test_chain_no_key.c and test_chain_legacy_kept.c run hb_evidence_verify), so the evidence axis is SIMULATED and not NONE; no board has run it, and nothing reads the chain back after a write, so the read-back axis is NONE.")   \
-    X("C21", "TIMESTAMP ANCHOR",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C21", "TIMESTAMP ANCHOR",    HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: no anchor exists to read", \
       "the device has no time source it can prove to anyone else, so a timestamp is refused rather than claimed as anchored.") \
     /* Spam and flooding (D74). Refused rather than gated: the interference lands
      * on people who did not consent, and a scope naming one BSSID cannot bound
      * airtime that every device in range shares. Reasons in file 12.5, file 11
      * art. 21 and the DECISIONS entry. */                                                 \
-    X("C22", "BEACON FLOOD",        HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C22", "BEACON FLOOD",        HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it", \
       "airtime is shared with devices that did not consent, so D74 refuses the flood class instead of gating it.") \
-    X("C23", "PROBE FLOOD",         HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C23", "PROBE FLOOD",         HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it", \
       "the same airtime reason as C22: a scope naming one BSSID cannot bound a flood that every nearby device hears.") \
-    X("C24", "AUTH FLOOD",          HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C24", "AUTH FLOOD",          HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it", \
       "the same airtime reason as C22: no scope can bound the interference this lands on other people's devices.") \
-    X("C25", "MESSAGE SPAM",        HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C25", "MESSAGE SPAM",        HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: the tree has no modem and no mail path", \
       "no radio in the tree could send a message and no path could address one, so the claim is refused and not merely absent.") \
     /* CSI motion: the code is here and it is receive only, but the threshold has
@@ -301,6 +306,8 @@ static inline void hb_claims_build_checks(void)
                    id ": READ BACK requires something to have been observed");                  \
     _Static_assert(!((dec) == HB_DEC_REFUSED && (ev) != HB_EVID_NONE),                            \
                    id ": a refused capability cannot carry evidence");                             \
+    _Static_assert(!((dec) == HB_DEC_ABSENT && (ev) != HB_EVID_NONE),                             \
+                   id ": a capability whose code is absent cannot carry evidence");            \
     _Static_assert(!((dec) == HB_DEC_STUB && (ev) != HB_EVID_NONE),                                \
                    id ": a stub cannot carry evidence - nothing behind the claim can observe");
     HB_CLAIM_LIST(HB_CLAIM_CHECK)
@@ -313,6 +320,7 @@ static inline void hb_claims_build_checks(void)
 static inline hb_cap_state_t hb_claim_state(const hb_claim_t *c)
 {
     if (!c) return HB_CAP_UNPROVEN;
+    if (c->decision == HB_DEC_ABSENT) return HB_CAP_ABSENT;
     if (c->decision == HB_DEC_REFUSED) return HB_CAP_REFUSED;
     if (c->evidence == HB_EVID_ON_HARDWARE)
         return c->confirm == HB_RB_READ_BACK ? HB_CAP_PROVEN : HB_CAP_UNVERIFIED;

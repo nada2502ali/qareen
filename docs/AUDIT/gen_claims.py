@@ -14,7 +14,8 @@ from pathlib import Path
 AUDIT = Path(__file__).resolve().parent
 DOC = AUDIT.parent / "CLAIMS.md"
 ROW = re.compile(r"^\|\s*C\d+\s*\|")
-WORDS = [("PROVEN", "proven"), ("UNPROVEN", "unproven"), ("UNVERIFIED", "unverified"), ("REFUSED", "refused")]
+WORDS = [("PROVEN", "proven"), ("UNPROVEN", "unproven"), ("UNVERIFIED", "unverified"), ("REFUSED", "refused"),
+         ("ABSENT", "absent")]
 
 
 def counts():
@@ -52,8 +53,9 @@ def main():
     if sum(tally.values()) != rows:
         sys.exit("gen_claims: the four statuses count %d and the rows count %d - a summary line whose parts do not "
                  "add up to its total is a hand-typed tally" % (sum(tally.values()), rows))
-    line = ("%d claims: %d proven, %d unproven, %d unverified, %d refused."
-            % (rows, tally["proven"], tally["unproven"], tally["unverified"], tally["refused"]))
+    line = ("%d claims: %d proven, %d unproven, %d unverified, %d refused, %d absent."
+            % (rows, tally["proven"], tally["unproven"], tally["unverified"], tally["refused"],
+               tally["absent"]))
     text = DOC.read_text(encoding="utf-8")
     lines = text.splitlines()
     idx = None

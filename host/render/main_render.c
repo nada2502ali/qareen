@@ -489,6 +489,7 @@ static const char *s_wifi[2];
 #ifdef HB_HOST_BUILD
 extern const char *hb_app_wifi_scan_row(void);
 extern const char *hb_caps_title(void);
+extern const char *hb_caps_section_absent(void);
 extern const char *hb_caps_section_refused(void);
 extern const char *hb_caps_section_gated(void);
 extern const char *hb_caps_section_needs(void);
@@ -648,9 +649,12 @@ static const char *const *caps_list(void)
 }
 static const char *const *caps_refused(void)
 {
+    /* C17 is the row the refused scene has always drawn, and since the offence strip its code is absent rather
+     * than refused, so the heading it sits under is the absent one. The scene keeps its name because what it
+     * exercises is the refusal-shaped page. */
     const hb_claim_t *c = hb_claim_by_id("C17");
     s_caps[0] = c ? c->text : "";
-    s_caps[1] = hb_caps_section_refused();
+    s_caps[1] = hb_caps_section_absent();
     s_caps[2] = hb_caps_section_needs();
     s_caps[3] = NULL;
     return s_caps;
@@ -3287,11 +3291,15 @@ int main(int argc, char **argv)
         size_t unproven = hb_claim_count_state(HB_CAP_UNPROVEN);
         size_t unver = hb_claim_count_state(HB_CAP_UNVERIFIED);
         size_t refused = hb_claim_count_state(HB_CAP_REFUSED);
+        size_t absent = hb_claim_count_state(HB_CAP_ABSENT);
         fprintf(f, "\nEvery row above is drawn on the Capabilities screen. A row with no app\n"
                    "is a state the header or the boot path reports rather than an app's badge.\n");
-        fprintf(f, "\n%u claims: %u proven, %u unproven, %u unverified, %u refused.\n",
+        /* Five parts, because the register has five states and a row whose code is absent is not a refusal
+         * the device makes. The parts are counted from the rows and the total is the row count, so a row a
+         * future change cannot name makes this line stop adding up rather than quietly lose a number. */
+        fprintf(f, "\n%u claims: %u proven, %u unproven, %u unverified, %u refused, %u absent.\n",
                 (unsigned)HB_CLAIM_COUNT, (unsigned)proven, (unsigned)unproven,
-                (unsigned)unver, (unsigned)refused);
+                (unsigned)unver, (unsigned)refused, (unsigned)absent);
         fclose(f);
         // The counts line inside docs/FEATURE-INVENTORY.md is generated from the
         // same register, between markers, because the hand-written copy there
