@@ -338,8 +338,11 @@ int main(void)
     // administrative rows by name, and pin that an effect asking for no bit is never
     // refused FOR a bit.
     checks++;
-    if (hb_gate_effect_perm(HB_EFFECT_CONSOLE_WRITE) != HB_PERM_SYS_ADMIN) {
-        failures++; printf("FAIL console write does not ask for SYS_ADMIN\n");
+    /* The console carries no capability bit on purpose: it is presence-only, and the gate allows it on a
+     * proved presence before the bits are read (hb_gate_presence_only). A bit here would be a permission
+     * nothing asks for, which is what HB_PERM_SYS_ADMIN was until this assertion replaced it. */
+    if (hb_gate_effect_perm(HB_EFFECT_CONSOLE_WRITE) != 0) {
+        failures++; printf("FAIL console write asks for a capability bit\n");
     }
     checks++;
     if (hb_gate_effect_perm(HB_EFFECT_LOCK_SET) != HB_PERM_HW_GPIO) {

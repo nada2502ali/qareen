@@ -240,10 +240,11 @@ static inline uint32_t hb_gate_effect_perm(hb_effect_t e)
     case HB_EFFECT_CARD_WRITE: return HB_PERM_HW_NFC;
     case HB_EFFECT_IR_TX:      return HB_PERM_HW_IR;
     case HB_EFFECT_ERASE:      return HB_PERM_SYS_ADMIN;
-    // A console write is a configuration change on the device itself: the lock,
-    // the network it joins, the management access point, a restart. It carries
-    // the same bit as the other administrative effects.
-    case HB_EFFECT_CONSOLE_WRITE: return HB_PERM_SYS_ADMIN;
+    // A console write carries no bit, and that is a decision rather than an omission (D-cons-presence, this
+    // commit's row): the console is presence-only, the gate allows it on a proved presence before any
+    // capability bit is read, so a bit here would be a permission the code never asks for. It used to say
+    // HB_PERM_SYS_ADMIN, which nothing applied - the same defect as a comment claiming a caller the tree
+    // does not have, one field over.
     // A PIN change is the person proving presence on the physical device, not a
     // privileged action on the world. It asks for a bit an operator can grant,
     // because requiring SYS_ADMIN here locked out the documented recovery path for
@@ -345,6 +346,30 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
 // checked before anything else, because a class the product refuses is refused
 // even on a fully authorised device. That ordering is what makes the refusal
 // line a property of the build rather than of the operator's discipline.
+/* Presence-only, named so it reads as a decision instead of a shortcut.
+ *
+ * A row of HB_AUTH_NONE declares that the effect's authority is not a token at all: the person holding
+ * the device is the authority. The console is the effect this exists for, and the reason it is allowed
+ * before the capability bits is the recovery path - a device that cannot be configured without first
+ * being configured is a device that can be bricked by its own permissions.
+ *
+ * What it costs, stated plainly because a reader has to be able to weigh it: anyone holding the device
+ * with a cable can install a scope token and open a scope, whatever the capability bits say. That is the
+ * price of a device that can always be recovered. If a lock is ever meant to hold against the cable, this
+ * is the decision that has to move first - the PIN would have to be read here, before the allow, and the
+ * recovery story would have to be replaced rather than weakened.
+ *
+ * Two refusals, because they are two facts (method rule 9). The kind: a token offered to a presence
+ * effect is the wrong authority, and refusing it here is what stops an engagement being recorded for a
+ * PIN change. The state: the label is what the caller believes it can offer, so presence claimed with no
+ * presence proved is refused rather than believed. */
+static inline hb_gate_decision_t hb_gate_presence_only(const hb_gate_inputs_t *in)
+{
+    if (in->authority != HB_AUTH_NONE) return HB_GATE_REFUSED_AUTHORITY;
+    if (!in->presence) return HB_GATE_REFUSED_AUTHORITY;
+    return HB_GATE_ALLOW;
+}
+
 static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_inputs_t *in)
 {
     if (!in) return HB_GATE_REFUSED_PROGRAM;
@@ -381,16 +406,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * that the effect's authority is not a token at all, so nothing is refused on its account here. */
     {
         const uint32_t accepted = hb_gate_effect_authorities(e);
-        if (accepted == 0) {
-            /* A row of HB_AUTH_NONE: this effect's authority is not a token at all. Two refusals, because they
-             * are two facts (method rule 9). The kind: a token offered to a presence effect is the wrong
-             * authority, and refusing it here is what stops an engagement being recorded for a PIN change. The
-             * state: the label is what the caller believes it can offer, so presence claimed with no presence
-             * proved is refused rather than believed. */
-            if (in->authority != HB_AUTH_NONE) return HB_GATE_REFUSED_AUTHORITY;
-            if (!in->presence) return HB_GATE_REFUSED_AUTHORITY;
-            return HB_GATE_ALLOW;
-        }
+        if (accepted == 0) return hb_gate_presence_only(in);
         if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
         /* Q591 closed: a presence claim is checked against the lock rather than believed from the caller (method
          * rule 9) - a claim with nothing proved is refused by the same rule that refuses a token of the wrong
