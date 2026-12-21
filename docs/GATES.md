@@ -34,6 +34,7 @@ shape, and a command that does not is the failure this table exists to make visi
 | board selection | `make -C host/render board-manifest` | 0 | `check_board_manifest: N boards agree across main/Kconfig.projbuild, components/qareen/boards/manifests and hb_manifest_gen.c (default <board>, safe index N)` - the board count and the two names move with the board list, so the row asserts that every list agrees, not how many boards there are. It compares membership only: the bits each board carries are held by `board-one-table` below |
 | one board table | `make -C host/render board-one-table` | 0 | `check_board_one_table: one table - N boards, every capability set read from the generated manifest table, and no C file pairs a board id with a device mask` - the harness used to answer a board's capabilities from its own `s_host[]`, which had drifted from the manifests in four of six rows while the membership check above was green (Q343). The gate's selftest plants a drifted row, a capability answer that does not come from the table, and a harness that no longer stops on an unknown board, and requires each to be refused by name |
 | probe mask | `make -C host/render probe-mask` | 0 | `check_probe_mask: N masked device(s) - <bits> - every one has a probe that can set it, and the CC1101 read asks the board's claim before it reads a register at the radio's chip select` - a bit in `HB_DEV_PROBE_MASK` with no probe behind it is a board that can never confirm itself, which is the T-Deck: it claims an SX1262, nothing probed an SX1262, and every boot fell to the safe profile and drew nothing. The selftest plants a masked device with no probe and a radio probe that does not ask the claim, and requires each to be refused by name |
+| cited paths | `python3 host/tests/check_doc_paths.py` | 0 | `check_doc_paths: N path(s) cited across M document(s), 0 unresolved` - every path the queue and this document cite inside backticks has to exist **and** be tracked by git. A file that exists in one working tree and not in git is a citation a reader of the repository cannot follow: `6a37803f` removed the plan notes and added the `docs/PLAN/*` ignore rule, and twelve queue items and the queue's own header went on citing twelve documents that were nowhere, for weeks, because a path in backticks looks exactly like a path that works. Written before the sweep it would have caught them: 14 unresolved of 49 on the queue as it stood at `f6b5f5f3` |
 
 The counts move when the tree grows; the shape does not. A run that prints `tests: 11 of 15
 suites ran, 4 failed` and exits 2 is a failure even though it contains a plausible number, and
@@ -236,6 +237,12 @@ succeeded on a plain retry a minute later; the remote took the commits. So a sin
 not evidence that the deploy key is wrong or gone. Retry once before investigating, and if it fails again, `ssh -v`
 shows which key was offered and whether the server accepted it - the line to look for is `Server accepts key`, which
 distinguishes a server-side refusal from a key that is fine and a connection that was not.
+
+The two halves of the same flake fail separately, which is the part that misleads: on the same key and within a minute,
+`git push` succeeded while `git ls-remote` on the same remote was refused with the same `Permission denied (publickey)`.
+So a refused read is not evidence that the push did not land. The check that works is the push's own answer - `Everything
+up-to-date` while local `git rev-parse HEAD` names the commit you meant to send - and a non-quiet push prints the
+`<old>..<new>` line when it does move the branch.
 
 ## A negative control must assert the refusal, not the quiet
 

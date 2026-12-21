@@ -608,8 +608,8 @@ with it - what the row found, what the instruments got wrong on the way, and wha
 working note and is not in the repository (`6a37803f`).
 **12. One plan, one numbering.** `tree` **State:** closed @ 92279d3.
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
-"not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
-has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
+"not written" and they are; one of the planning documents numbered phases 0 to 5 while the four-phase queue numbers
+four and has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
 `docs/UI/REFERENCE-CHECKS.md` still says the sweep is green at 128 frames where it now renders 250. He said this
 morning that the phases had not moved; part of that is that the documents still read as yesterday.
 *Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
