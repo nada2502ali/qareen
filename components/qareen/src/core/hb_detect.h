@@ -135,8 +135,14 @@ size_t hb_detect_baseline_list(hb_baseline_entry_t *out, size_t max);
 // is zero most of the time: findings fire on a transition, not on every frame.
 size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max);
 
-/* The deauth severity for one BSSID, decayed to now_ms: the same number the R1 rule compares against, so a page
- * that draws it cannot disagree with the rule that fired. HB_SEV_NONE for a BSSID no deauth has been seen from. */
+/* The deauth severity for one BSSID, decayed to now_ms: the same number the R1 rule compares against, so anything
+ * that draws it cannot disagree with the rule that fired. HB_SEV_NONE for a BSSID no deauth has been seen from.
+ *
+ * Corrected 2026-12-21: this said "a page that draws it", and no page does. The only caller in the tree is
+ * host/tests/test_detect.c, seven times, so the function is kept alive by its own suite - the callers gate lists it
+ * among the seven with no caller outside their file. It is kept because it is the rule's own reference value and the
+ * decay is tested through it, but the sentence above should not imply a consumer that does not exist. Either a page
+ * draws it, or it goes with its tests; that is a decision for whoever next touches the page, not this comment's. */
 hb_sev_t hb_detect_deauth_sev(const uint8_t bssid[6], uint32_t now_ms);
 
 // Parse one frame exactly as the radio hands it over and feed the rules. This is
