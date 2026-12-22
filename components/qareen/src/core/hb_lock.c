@@ -87,9 +87,13 @@ void hb_lock_init(void)
      * it denies: the device asks for a PIN it cannot check rather than opening. The verification refuses with the
      * reason, and the lock page and the console say which state they are in, because a device that cannot tell its
      * owner why it is asking is a device that looks broken. */
+    /* A4: the read below cannot report the failure it is meant to catch. hb_config_get_str answers HB_OK for every
+     * path when it is given a default - including the path where the store never came up - so "the store is
+     * unreadable" was a branch that could not run, and a device whose NVS failed to open booted unlocked and looked
+     * exactly like a device nobody had locked. The store's own readiness is the question, and it is asked directly. */
+    s_store_unreadable = !hb_config_ready();
     const hb_result_t r = hb_config_get_str("lock_hash", h, sizeof(h), "");
-    s_store_unreadable = (r != HB_OK);
-    s_set = s_store_unreadable ? true : (h[0] != 0);
+    s_set = s_store_unreadable ? true : (r == HB_OK && h[0] != 0);
     state_load();
     s_loaded = true;
 }

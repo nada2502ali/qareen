@@ -11,6 +11,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "hb_lock.h"
+
+/* The stub's own knob, from stub_hal.c: a store that never came up. */
+void stub_config_set_ready(bool ready);
 #include "hb_log.h"
 
 static int s_pass, s_fail;
@@ -120,6 +123,20 @@ int main(void)
     hb_lock_init();                                     /* reboot */
     check("after a correct PIN a reboot restores no tries", hb_lock_tries_left() == HB_LOCK_MAX_TRIES, true);
     check("after a correct PIN a reboot restores no wait", hb_lock_wait_s() == 0, true);
+
+    /* A4: a store that never came up is not a device with no PIN. hb_config_get_str answers HB_OK for every path when
+     * it is given a default - including the path where the store did not open - so the lock's unreadable branch read
+     * the getter's answer and could not run. The store's readiness is asked directly now, and this is the state the
+     * device had no way to reach: it must ask for a PIN rather than open. */
+    {
+        stub_config_set_ready(false);
+        hb_lock_init();
+        check("a store that will not read makes the lock unreadable", hb_lock_store_unreadable(), true);
+        check("and the lock is set, so the device asks rather than opens", hb_lock_is_set(), true);
+        stub_config_set_ready(true);
+        hb_lock_init();
+        check("a store that reads again is not unreadable", hb_lock_store_unreadable(), false);
+    }
 
     printf("lock wiring: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;

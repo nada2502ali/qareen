@@ -106,6 +106,11 @@ bool hb_config_get_bool(const char *k, bool d)
     const char *v = cfg_lookup(k);
     return v ? (strcmp(v, "1") == 0) : d;
 }
+bool hb_config_ready(void)
+{
+    const char *nu = getenv("HB_CONFIG_UNREADABLE");
+    return !(nu && nu[0] && strcmp(nu, "0") != 0);
+}
 int32_t hb_config_get_i32(const char *k, int32_t d) { if (!strcmp(k, "motion")) return s_cfg_motion; return d; }
 hb_result_t hb_config_set_i32(const char *k, int32_t v) { if (!strcmp(k, "motion")) s_cfg_motion = v; return HB_OK; }
 hb_result_t hb_config_set_bool(const char *k, bool v) { return cfg_store(k, v ? "1" : "0"); }
@@ -113,8 +118,12 @@ hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d)
 {
     /* Q735: the harness can present a store that will not read, because the lock's unreadable state is a state a row
      * is about and a state nobody can frame is a state nobody has looked at. */
+    /* A4: this fixture used to answer an error here even when given a default, which is not what the device's
+     * hb_config_get_str does - with a default it answers HB_OK on every path, including the one where the store never
+     * came up. So the frame could show the lock's unreadable state while the device could never reach it. The store's
+     * readiness is now the question, and this answers it the way the device's own store does. */
     const char *nu = getenv("HB_CONFIG_UNREADABLE");
-    if (nu && nu[0] && strcmp(nu, "0") != 0) { snprintf(o, n, "%s", d ? d : ""); return HB_ERR_NO_HW; }
+    if (nu && nu[0] && strcmp(nu, "0") != 0) { snprintf(o, n, "%s", d ? d : ""); return d ? HB_OK : HB_ERR_STATE; }
     const char *v = cfg_lookup(k);
     snprintf(o, n, "%s", v ? v : (d ? d : ""));
     return HB_OK;

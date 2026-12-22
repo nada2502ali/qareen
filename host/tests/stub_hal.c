@@ -106,8 +106,15 @@ __attribute__((weak)) const hb_scope_t *hb_scope_current(void)
  * (NVS strings are 4000), and the suite keeps a row that offers a key past it. */
 static struct { char k[48]; char v[2048]; bool used; } s_cfg[STUB_CFG_SLOTS];
 
+/* A4: a store that never came up, which the lock has to be able to tell from a device with no PIN. It mirrors
+ * hb_config.c: with a default the getter still answers HB_OK, so readiness is the only thing that can answer. */
+static bool s_cfg_ready = true;
+void stub_config_set_ready(bool ready) { s_cfg_ready = ready; }
+bool hb_config_ready(void) { return s_cfg_ready; }
+
 hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *def)
 {
+    if (!s_cfg_ready) { snprintf(out, n, "%s", def ? def : ""); return def ? HB_OK : HB_ERR_STATE; }
     for (int i = 0; i < STUB_CFG_SLOTS; i++)
         if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(out, n, "%s", s_cfg[i].v); return HB_OK; }
     snprintf(out, n, "%s", def ? def : "");

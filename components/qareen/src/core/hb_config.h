@@ -3,6 +3,10 @@
 #include <string.h>
 
 hb_result_t hb_config_init(void);
+/* A4: did the store come up at all. The getters answer with their default when it did not - which is right for a
+ * reader that only wants a value, and wrong for one that has to tell "no PIN was ever set" from "the store that holds
+ * the PIN never opened". A lock that cannot read its own hash must ask for one, not open. */
+bool     hb_config_ready(void);
 bool     hb_config_get_bool(const char *key, bool def);
 int32_t  hb_config_get_i32(const char *key, int32_t def);
 hb_result_t hb_config_set_i32(const char *key, int32_t val);

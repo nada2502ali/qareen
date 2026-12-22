@@ -30,6 +30,8 @@ hb_result_t hb_config_init(void)
 
 static bool ok(void) { return s_ready; }
 
+bool hb_config_ready(void) { return s_ready; }
+
 bool hb_config_get_bool(const char *key, bool def)
 {
     uint8_t v = def ? 1 : 0;

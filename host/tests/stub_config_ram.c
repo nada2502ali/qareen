@@ -20,6 +20,8 @@
 
 static struct { char k[32]; int32_t v; bool used; } s_cfg[CFG_RAM_SLOTS];
 
+bool hb_config_ready(void) { return true; }
+
 int32_t hb_config_get_i32(const char *key, int32_t def)
 {
     if (key == NULL) return def;
