@@ -15,6 +15,24 @@ record was the only thing that knew.
 
 **Read this first:** nothing in this tree has run on hardware. Every claim below is compile-verified or render-verified, and the two are labelled. Where a fact can only come from a board, it is listed under *Fragile places* as unverified rather than stated.
 
+## Next wave, first item: the six permission-store stub rows
+
+check_stubs' allowlist carries six rows for `hb_perm_*` stubs in `test_case_begin.c` and `test_console_gate.c`, and
+those are the stubs that made N1 invisible: a suite that fakes the permission store cannot see a gate that asks for the
+token before it asks whether the capability is granted. They were kept in wave two with their reasons, and the reasons
+are mechanical, so this is a build change rather than a design one:
+
+1. `hb_perm.c` needs `hb_config_get_i32`, `hb_config_set_i32_proven` and `hb_event_publish_simple`.
+2. `host/tests/stub_config_ram.c` defines the first and not the proven setter - the setter that writes and reads back,
+   which is the property the store depends on (Q734/Q188).
+3. Neither suite defines an event publisher, and `test_case_begin.c` stubs five `hb_perm` symbols
+   (`hb_perm_granted`, `hb_perm_from_name`, `hb_perm_name`, `hb_perm_grant`, `hb_perm_revoke_all`), so linking the real
+   store means re-pointing its grant path at `hb_perm_grant()` and changing what the suite asserts.
+
+The order that follows from that: add the proven setter to the config stub, add one event stub per suite, link
+`hb_perm.c` and drop the five stubs, then grant through the real door in the cases that need a capability. A suite that
+cannot take the real store after that says which symbol stopped it, in its own row.
+
 ## What the last session found, in one place
 
 Two pages were wrong in the 2026-12-11 session and seven instruments were. The pages were Q779 (the boot screen's
