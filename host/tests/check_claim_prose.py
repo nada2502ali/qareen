@@ -42,6 +42,13 @@ C_FILE = re.compile(r"\b([A-Za-z0-9_]+\.c)\b")
 C_SUBJECT = re.compile(r"\b([A-Za-z0-9_]+\.c)\b[^.;]{0,80}?"
                        r"\b(draws|asks|calls|checks|reads|writes|prints|sets|shows|runs)\b[^.;]{0,60}?"
                        r"\b(hb_[a-z0-9_]+)\s*\(")
+# D6: a citation that carries a line number is a promise about that line. C20 sent a reader to hb_console.c:215 for the
+# console's verify command; :215 is inside a reboot comment and the command is at :479-481. The line is checked against
+# the call the sentence was about - the nearest hb_ function named before the citation in the same block - within a
+# window around the cited range, so a number that points at a comment is caught and a number that points at the call is
+# not required to be the call's first line.
+C_LINE = re.compile(r"\b([A-Za-z0-9_]+\.c):(\d+)(?:-(\d+))?\b")
+WINDOW = 25
 SKIP_DIRS = {".git", "vendor", "lvgl", "build", "node_modules", "managed_components", "__pycache__",
              "graphify-out"}
 
@@ -109,6 +116,30 @@ def main() -> int:
             texts = [p.read_text(encoding="utf-8", errors="replace") for p in paths]
             if not any(fn + "(" in t for t in texts):
                 bad.append(f"{label}: says {f} {verb} {fn}(), and {f} does not mention {fn}")
+        for m in C_LINE.finditer(block):
+            f, first, last = m.group(1), int(m.group(2)), int(m.group(3) or m.group(2))
+            cited += 1
+            paths = index.get(f)
+            if not paths:
+                bad.append(f"{label}: cites {f}:{first}, and the tree has no {f}")
+                continue
+            before = [x for x in re.finditer(r"\b(hb_[a-z0-9_]+)\s*\(", block[:m.start()])]
+            if not before:
+                continue
+            fn = before[-1].group(1)
+            lo, hi = max(1, first - WINDOW), last + WINDOW
+            hit = False
+            for p in paths:
+                lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+                if first > len(lines):
+                    bad.append(f"{label}: cites {f}:{first}, and {f} has {len(lines)} lines")
+                    hit = True
+                    break
+                if any(fn + "(" in l for l in lines[lo - 1:hi]):
+                    hit = True
+                    break
+            if not hit:
+                bad.append(f"{label}: cites {f}:{first} for {fn}(), and {fn} is not within {WINDOW} lines of it")
     if bad:
         print("check_claim_prose: a claim row says something the tree does not say:")
         for b in bad:
