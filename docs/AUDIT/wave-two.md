@@ -40,6 +40,14 @@ killed the fuzzer and the gate went red naming a defect that was in the assertio
 counterexample on C13 and the counterexample was the model's. Four instruments in one day, all of them the same
 mistake - the check carrying a copy of what it was checking, and the copy being narrower than the thing.
 
+**An instrument whose output depends on something it does not control.** The Files scenes render from one fixed path
+(`/tmp/hb-scene-storage`, emptied and refilled per scene, with `/tmp/hb-scene-utf8` beside it), so a frame's contents
+depend on what else wrote that path in the same run - and on the runner they were not the frames the baseline held,
+while on the machine the baseline was accepted from they were. The sweep is 520 of 520 byte-identical here and the
+host job is red there, for a difference the tree does not contain. It is the eighth instrument defect of the day and
+the only one still open: the fix is a fixture root that carries the board or the process, then a deliberate
+re-acceptance of exactly the frames that move.
+
 **A verdict read as a note.** The sixth class, and the only one that is about the person reading the gates rather than
 the gate. `check_callers` printed two failure lines after a list of orphans, the reader took them for the gate's own
 notes because that is where a note would sit, and reported green - twice, on two commits. The gate had said what it
