@@ -491,6 +491,7 @@ extern const char *hb_app_wifi_scan_row(void);
 extern const char *hb_caps_title(void);
 extern const char *hb_caps_section_absent(void);
 extern const char *hb_caps_section_refused(void);
+extern size_t hb_caps_counts_line(char *out, size_t n);
 extern const char *hb_caps_section_gated(void);
 extern const char *hb_caps_section_needs(void);
 extern const char *hb_ui_refusal_sentence(hb_result_t r);
@@ -640,18 +641,25 @@ static uint32_t visible_text_hash(lv_obj_t *o, uint32_t h)
 
 /* Q789: the capabilities page's words come from screen_caps.c and the claim table, which own them. */
 static const char *s_caps[4];
+/* The capabilities page draws its title, then a counts line - and, when any row is refused, a REFUSED heading. No row
+ * is refused any more (the offence strip took the last ones out of the build), so the heading is not drawn and this
+ * expectation asked for a word the page does not print. It asks for the counts line now, from the same function the
+ * page formats it with, so the two cannot disagree about a number either. */
+static char s_caps_counts[96];
 static const char *const *caps_list(void)
 {
+    hb_caps_counts_line(s_caps_counts, sizeof s_caps_counts);
     s_caps[0] = hb_caps_title();
-    s_caps[1] = hb_caps_section_refused();
+    s_caps[1] = s_caps_counts;
     s_caps[2] = NULL;
     return s_caps;
 }
-static const char *const *caps_refused(void)
+static const char *const *caps_absent(void)
 {
-    /* C17 is the row the refused scene has always drawn, and since the offence strip its code is absent rather
-     * than refused, so the heading it sits under is the absent one. The scene keeps its name because what it
-     * exercises is the refusal-shaped page. */
+    /* C17 is the row this scene draws. Since the offence strip its code is absent from the build rather than refused
+     * by the device, so the heading it sits under is the absent one - and the scene is named for what it draws. A
+     * scene called "refused" that asserts NOT PRESENT was a name lying about its own subject: it proved a state no row
+     * is in. If the REFUSED rendering ever needs a subject again, that is when a scene gets added for it. */
     const hb_claim_t *c = hb_claim_by_id("C17");
     s_caps[0] = c ? c->text : "";
     s_caps[1] = hb_caps_section_absent();
@@ -668,7 +676,7 @@ static const char *const *caps_gated(void)
     return s_caps;
 }
 #define W_CAPS_LIST caps_list()
-#define W_CAPS_REFUSED caps_refused()
+#define W_CAPS_ABSENT caps_absent()
 #define W_CAPS_GATED caps_gated()
 
 /* The launcher draws four cards, and each card's name and line are the registry's own fields. The
@@ -716,7 +724,7 @@ static const char *const *expect_for(const char *name, const char *app)
 {
     if (name) {
         if (!strcmp(name, "01-launcher")) return expect_home();
-        if (strstr(name, "capabilities-refused")) return W_CAPS_REFUSED;
+        if (strstr(name, "capabilities-absent")) return W_CAPS_ABSENT;
         if (strstr(name, "capabilities-gated")) return W_CAPS_GATED;
         if (strstr(name, "capabilities")) return W_CAPS_LIST;
         if (strstr(name, "recovery-verified")) return W_REC_VERIFIED;
@@ -2187,7 +2195,7 @@ static const scene_t SCENES[] = {
      * cannot hold a frame that changes with every commit. The record says the string was substituted. */
     { "07-settings-end",  NULL,        1, 0, NULL, 0, NULL, "HB_SCROLL_TO=Qareen,HB_FAKE_VERSION=0.6.1 (2504328)" },
     { "08-capabilities",  NULL,        0, 0, "list" },
-    { "08-capabilities-refused", NULL, 0, 0, "C17" },
+    { "08-capabilities-absent", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },
     { "10-csi-motion",    "csi",       0, 0, NULL },
     /* Recon's own page, which had no scene at all: every recon entry below is a refusal reason, so the page a scope

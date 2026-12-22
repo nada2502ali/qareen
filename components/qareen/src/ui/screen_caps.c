@@ -49,6 +49,11 @@ static void page_init(lv_obj_t *parent)
     lv_obj_set_style_radius(parent, 0, LV_PART_SCROLLBAR);
 }
 
+/* The counts line, in one place: the page draws it and the harness's expectation is built from the same function, so
+ * a change to the sentence cannot leave a copy in a checker that then asserts the old one. Q789's rule, applied to a
+ * line of numbers rather than to a word. */
+size_t hb_caps_counts_line(char *out, size_t n);
+
 /* Q789: this page's own words, once each. The draw sites below and the harness's expectation use these, so there is
  * nothing for a copy to drift from. */
 static const char *const CAPS_TITLE = "CAPABILITIES";
@@ -157,6 +162,16 @@ static bool list_needs_two_lines(const lv_obj_t *page)
     return (lv_coord_t)(lw + vw + 8) > avail;
 }
 
+static int count_decision(hb_decision_t d);
+
+size_t hb_caps_counts_line(char *out, size_t n)
+{
+    return (size_t)snprintf(out, n, "%d absent, %d refused, %d gated, %d stub, %d built",
+                            count_decision(HB_DEC_ABSENT), count_decision(HB_DEC_REFUSED),
+                            count_decision(HB_DEC_GATED), count_decision(HB_DEC_STUB),
+                            count_decision(HB_DEC_BUILT));
+}
+
 static int count_decision(hb_decision_t d)
 {
     int n = 0;
@@ -193,9 +208,7 @@ void hb_screen_caps_build(lv_obj_t *parent)
          * have. STUB is its own count and its own section. */
         /* A fifth count, because a fifth decision exists: a row whose code is not in this build is not a
          * refusal by the device and must not be counted as one. The parts still add up to the rows. */
-        snprintf(line, sizeof line, "%d absent, %d refused, %d gated, %d stub, %d built",
-                 count_decision(HB_DEC_ABSENT), count_decision(HB_DEC_REFUSED), count_decision(HB_DEC_GATED),
-                 count_decision(HB_DEC_STUB), count_decision(HB_DEC_BUILT));
+        hb_caps_counts_line(line, sizeof line);
         lv_obj_t *cnt = hb_label(parent, line, HB_C_TXT2, hb_fonts()->f_xs);
         /* Four counts make the line 196 px wide, which is 26 px more than a
          * 170 px page has. Wrapped it is two lines; a content-sized label would
