@@ -33,8 +33,13 @@ It also refuses: no jamming, no deauthentication, no credential capture, no floo
 | Board | What it is | Panel | Input |
 |---|---|---|---|
 | LilyGo T-Embed CC1101 | CC1101, PN532, encoder | ST7789 170x320 | Rotary knob |
+| LilyGo T-Embed | encoder, SD, battery; no radio | ST7789 170x320 | Rotary knob |
+| LilyGo T-Deck | SX1262, I2C keyboard, trackball | ST7789 320x240 | Keyboard, trackball |
+| M5Stack Cardputer | 56-key matrix keyboard | ST7789V2 240x135 | Keyboard |
+| LilyGo T-Display S3 | SD, battery | ST7789 170x320, 8-bit parallel | USB serial |
 
-The image is built for the LilyGo T-Embed CC1101. No other board in the tree has a build or a test.
+The image builds for all five of those boards, the flasher offers four, and the T-Display S3 is built and not published
+yet; `safe-s3` has a row too and is not a board - it is the image-fit measurement.
 
 ## Flash it
 
