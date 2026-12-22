@@ -24,8 +24,9 @@ Two things this extraction already shows:
   profile exists. Decision D97: it is off the supported set, and it stays in the
   harness as a size. The supported set is the boards that have a manifest and an
   input the firmware drives: t-deck, cardputer, t-embed, t-embed-cc1101.
-  `t-display-s3` and `safe-s3` have manifests but declare `HB_INPUT_NONE`, so they
-  are fallback profiles for a panel and a serial log, not user-facing targets.
+  `t-display-s3` has a manifest and declares `HB_INPUT_SERIAL`, and `safe-s3` declares
+  `HB_INPUT_NONE`: a serial console and a fallback profile, neither of them a control
+  surface, so neither is a user-facing target.
 
 ## The keyboard pin maps are missing
 

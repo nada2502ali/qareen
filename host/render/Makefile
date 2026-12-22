@@ -345,6 +345,7 @@ GATES := \
   csi-stop="$(MAKE) -s render-crypto >/dev/null 2>&1 && python3 ../tests/check_csi_stop.py" \
   gpio-drive="python3 ../tests/check_gpio_drive.py" \
   gate-chain="python3 ../tests/check_gate_chain.py" \
+  board-docs="python3 ../tests/check_board_docs.py" \
   wifi-found="rm -rf /tmp/hb-gate-wifi && HB_ALLOW_DIRTY=1 HB_FAKE_APS_N=30 HB_OUT_DIR=/tmp/hb-gate-wifi ./sweep.sh >/dev/null 2>&1 && python3 ../tests/check_wifi_found.py /tmp/hb-gate-wifi" \
   frame-baseline="git -C ../.. diff --quiet -- host/render/frames.sha256 || { echo 'frame-baseline: frames.sha256 in this working copy differs from the committed one - someone adopted a baseline and did not commit it, or a frame changed; review the diff and commit it'; false; }" \
   frames="rm -rf /tmp/hb-gate-frames && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-frames >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 ../tests/check_frames.py /tmp/hb-gate-frames/t-deck" \

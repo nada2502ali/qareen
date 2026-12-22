@@ -11,8 +11,8 @@ file cannot be two boards' image. Nothing below is optional and nothing below is
 |---|---|---|---|---|
 | `t-embed-cc1101` | 16 MB | none (the default, `sdkconfig` binds it) | yes, `qareen-factory-16mb.bin` | a board-named copy of the file it already builds |
 | `cardputer` | 8 MB | `sdkconfig.8mb` | **yes**, `qareen-factory-8mb.bin` since v0.4.0 | the same: the 8 MB class IS the Cardputer build, so this is a naming and copy problem, not a build problem |
-| `t-embed` | 16 MB | `sdkconfig.t-embed` (new) | no | its first build |
-| `t-deck` | 16 MB | `sdkconfig.t-deck` (new) | no | its first build |
+| `t-embed` | 16 MB | `sdkconfig.t-embed` | yes, `qareen-factory-t-embed.bin` | nothing: the build row exists and the release serves it |
+| `t-deck` | 16 MB | `sdkconfig.t-deck` | yes, `qareen-factory-t-deck.bin` | nothing: the build row exists and the release serves it |
 | `safe-s3` | 4 MB | `sdkconfig.4mb` | yes, `qareen-factory-4mb.bin` | nothing: it is the image-fit measurement, not a board, and it never appears in `boards.json` |
 
 `t-display-s3` is not in this table on purpose: it has no control surface without a USB host, so it stays a manifest
