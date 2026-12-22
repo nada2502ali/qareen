@@ -4,9 +4,11 @@
  *
  * The device read lives in hb_efuse_key.c, which a host cannot run. This suite defines hb_seal_key_read itself - the
  * same function the device file defines - and answers it on purpose, so the mapping from a key refusal to a container
- * refusal is asserted rather than assumed. What a board alone can prove is in docs/PLAN/EFUSE-KEY.md: that this chip
- * carries the purpose, that a provisioned part reads back what was burned, and that a read-protected block fails the
- * way the header says. The predicate that refuses an all-zero block is host code and is asserted here directly.
+ * refusal is asserted rather than assumed. What a board alone can prove was written up outside this repository, in the
+ * eFuse key study: that this chip carries the purpose, that a provisioned part reads back what was burned, and that a
+ * read-protected block fails the way the header says. That study is not kept in the tree, so it is a note about where
+ * the numbers came from and not evidence anyone can open. The predicate that refuses an all-zero block is host code and
+ * is asserted here directly.
  */
 #include <stdio.h>
 #include <string.h>

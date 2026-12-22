@@ -495,6 +495,11 @@ static hb_result_t case_begin_restore(const char *prev_case, const char *prev_na
 /* Whether the case in force was opened on a verified chain, and the verifier's sentence when it was not. The record
  * on the card carries both; these are what the surfaces read without opening the file again. */
 static bool s_case_chain_verified = true;
+/* D25: a case with nothing recorded wrote "chain_verified":true beside the note that said nothing was recorded - the
+ * field claiming the strongest thing it can while the sentence beside it said there was nothing to check. Three
+ * answers now, and the package carries all three: true (read and agreed), false (read and disagreed), null (nothing to
+ * read). */
+static bool s_case_chain_empty = true;
 static char s_case_chain_note[192];   /* the verifier's sentences are written up to 192 bytes */
 bool hb_evidence_case_chain_verified(void) { return s_case_chain_verified; }
 
@@ -538,8 +543,10 @@ hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *n
      * sentence is kept for the screen, and the labelled override above is the one way past a chain the device
      * cannot vouch for. */
     char vwhy[192] = "";
+    hb_result_t chain_v = HB_OK;
     if (why == NULL || why[0] == 0) {
         const hb_result_t v = hb_evidence_verify(vwhy, sizeof vwhy);
+        chain_v = v;
         if (v != HB_OK && v != HB_ERR_NO_RECORDS) {
             snprintf(s_case_refusal, sizeof s_case_refusal, "%s", vwhy);
             snprintf(s_case, sizeof(s_case), "%s", prev_case);
@@ -568,14 +575,18 @@ hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *n
     mkdir(cdir, 0777);
     FILE *cf = fopen(cpath, "w");
     if (!cf) return case_begin_restore(prev_case, prev_name, cpath, HB_ERR);
-    s_case_chain_verified = (why == NULL || why[0] == 0);
+    /* D25: "nothing is recorded" is neither a pass nor a failure, and it used to be written as a pass. */
+    s_case_chain_verified = (why == NULL || why[0] == 0) && chain_v == HB_OK;
+    s_case_chain_empty = (why == NULL || why[0] == 0) && chain_v == HB_ERR_NO_RECORDS;
     snprintf(s_case_chain_note, sizeof s_case_chain_note, "%s",
-             s_case_chain_verified ? vwhy : why);
+             (why == NULL || why[0] == 0) ? vwhy : why);
     const int wrote = fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
                     "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\","
                     "\"chain_verified\":%s,\"chain_note\":\"%s\"}\n",
                 s_case, unit_id(), s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION,
-                HB_FW_VERSION, s_case_chain_verified ? "true" : "false", s_case_chain_note);
+                HB_FW_VERSION,
+                s_case_chain_verified ? "true" : (s_case_chain_empty ? "null" : "false"),
+                s_case_chain_note);
     bool pkg_ok = wrote > 0 && fflush(cf) == 0 && fsync(fileno(cf)) == 0;
     if (fclose(cf) != 0) pkg_ok = false;
     if (!pkg_ok) {
@@ -1424,7 +1435,6 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         char sp[176];
         snprintf(sp, sizeof sp, "%s/cases/%s/chain.sig", hb_hal_storage_root(), s_case);
         FILE *sf = fopen(sp, "rb");
-        bool signed_ok = false;
         bool sig_present = (sf != NULL);
         if (sf) {
             /* One byte more than the largest legal checkpoint, so a file with more after it is a read the parser
@@ -1471,9 +1481,13 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                                       (unsigned)key_id);
                     return HB_ERR_CHAIN_BROKEN;
                 }
-                signed_ok = true;
+                /* D24: signed_ok was set here and never read, so this sentence was written and then overwritten by
+                 * the weaker "head matches" line at the end of the function - a caller could not tell a head that
+                 * verified against a station's key from one nobody checked. The verdict is returned where the
+                 * evidence for it is. */
                 if (why) snprintf(why, wn, "%u records, head matches, signed by key %u",
                                   (unsigned)n, (unsigned)key_id);
+                return HB_OK;
             }
         }
         if (!sig_present && access(sp, F_OK) != 0) {

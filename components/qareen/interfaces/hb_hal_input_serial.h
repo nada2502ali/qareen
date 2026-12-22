@@ -4,8 +4,9 @@
  * than as a frozen UI. That is why this file can exist before the two ports have been measured coexisting under load.
  *
  * Owner's decision 2026-12-10 08:02 EET: USB CDC as a second port, not the console's UART0 (the console is the channel
- * used when the UI is broken) and not a second UART (free pin pairs are not universal). docs/PLAN/SERIAL-INPUT-STUDY.md
- * and docs/PLAN/SERIAL-INPUT-PLAN.md carry the reasoning and the byte table. */
+ * used when the UI is broken) and not a second UART (free pin pairs are not universal). The study and the plan behind
+ * that decision were written outside this repository and are not kept here; the byte table the parser uses is in this
+ * header, where a reader can check it against the code. */
 #ifndef HB_HAL_INPUT_SERIAL_H
 #define HB_HAL_INPUT_SERIAL_H
 

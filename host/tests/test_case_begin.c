@@ -165,19 +165,25 @@ int main(void)
     check("a press with no name still begins a case", strcmp(id4, id3) != 0);
     check("and its id is generated too", strncmp(id4, "00000000-", 9) == 0);
 
-    /* How the case was opened is in the record, not only in RAM. An ordinary open is recorded as verified; the
-     * labelled override is the one path that records it as not, with the verifier's sentence, so a case read off the
-     * card next year says how it was opened instead of looking like every other one. */
-    check("an ordinary open records the chain as verified", field_in_package(root, id4, "\"chain_verified\":true"));
-    check("and the device agrees", hb_evidence_case_chain_verified());
+    /* How the case was opened is in the record, not only in RAM. The labelled override is the one path that records
+     * it as not verified, with the verifier's sentence, so a case read off the card next year says how it was opened
+     * instead of looking like every other one.
+     *
+     * D25: an ordinary open of a case with nothing in it records null, not true. The field used to claim the strongest
+     * thing it can - verified - beside a note saying there was nothing to verify, which is the pair this suite was
+     * asserting. Three answers: true (read and agreed), false (read and disagreed), null (nothing to read). */
+    check("an ordinary open of an empty case records that there was nothing to check",
+          field_in_package(root, id4, "\"chain_verified\":null"));
+    check("and the device does not call an empty chain verified", !hb_evidence_case_chain_verified());
     hb_console_line("case unverified CASE-9101 operator override");
     check("the labelled override opens a case", strcmp(hb_evidence_case(), "CASE-9101") == 0);
     check("and the device knows the chain was not vouched for", !hb_evidence_case_chain_verified());
     check("the record carries the flag", field_in_package(root, "CASE-9101", "\"chain_verified\":false"));
     check("the record carries the reason", field_in_package(root, "CASE-9101", "unverified chain"));
     hb_console_line("case begin after the override");
-    check("a later ordinary open is verified again", hb_evidence_case_chain_verified());
-    check("and its record says so", field_in_package(root, hb_evidence_case(), "\"chain_verified\":true"));
+    check("a later ordinary open is not left carrying the override's answer", !hb_evidence_case_chain_verified());
+    check("and its record says there was nothing to check",
+          field_in_package(root, hb_evidence_case(), "\"chain_verified\":null"));
 
     /* The open checks the chain it is about to file into, and that check is why a case cannot be re-opened on top of
      * evidence this build cannot vouch for. Everything below is one plant and the one way past it. */

@@ -1,5 +1,6 @@
 /* The checkpoint format's parser, in a file with no device dependency so a host suite can drive every branch.
- * The layout and the reasoning for it are in hb_ckpt.h and docs/PLAN/ITEM-5B-FORMAT.md. */
+ * The layout and the reasoning for every width are in hb_ckpt.h; the study behind them was written outside this
+ * repository and is not kept here. */
 #include "hb_ckpt.h"
 #include <stdio.h>
 #include <string.h>

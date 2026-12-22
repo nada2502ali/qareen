@@ -33,6 +33,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The documents that cite other documents as evidence. A document added here is one that can rot in a way this sees.
 DOCS = ["docs/PLAN/QUEUE.md", "docs/GATES.md"]
 
+# D22: the population that carried the defect was never the documents. Five comments in the tree cited four documents
+# .gitignore keeps out of the repository, and this check read two .md files - so the fix for D8 landed in the checker
+# and not over the sources it was written for. Every C and C++ source outside the vendored tree is read now, and a
+# citation there is a `docs/...` path in the file: a comment cannot put it in backticks and mean something else.
+SRC_ROOTS = ["components", "host", "main"]
+SRC_SKIP = ("host/vendor/", "components/lvgl/")   # vendored trees cite their own upstream docs
+SRC_EXT = (".c", ".h", ".cc", ".cpp", ".hpp")
+# Longest alternative first: with `c` before `css`, "style.css" matched as "style.c" and the check reported a
+# citation nobody wrote.
+CITE_SRC = re.compile(r"(docs/[A-Za-z0-9._/-]+\.(?:css|tsx|png|patch|json|md|py|sh|tsv|txt|cpp|cc|c|h))")
+
 # A citation is a path inside backticks: prose mentions of a file name are not claims that it exists. The extension
 # list is what makes it a path rather than a word, and a directory citation (`docs/AUDIT/`) is a place, not a file.
 CITE = re.compile(r"`((?:docs|host|components|site)/[A-Za-z0-9._/-]+\.(?:md|py|sh|json|patch|tsv|txt|c|h))`")
@@ -108,6 +119,25 @@ def main(argv):
             else:
                 cited.setdefault(name, set()).add(rel)
 
+    # D22: the sources, in the default run only - the red proof passes files explicitly and is about those files.
+    src_read = 0
+    if not argv[1:]:
+        for root in SRC_ROOTS:
+            base = ROOT / root
+            if not base.exists():
+                continue
+            for path in sorted(base.rglob("*")):
+                if path.suffix not in SRC_EXT:
+                    continue
+                rel = path.relative_to(ROOT).as_posix()
+                if any(rel.startswith(skip) for skip in SRC_SKIP):
+                    continue
+                src_read += 1
+                text = path.read_text(encoding="utf-8", errors="replace")
+                for i, line in enumerate(text.splitlines(), 1):
+                    for m in CITE_SRC.finditer(line):
+                        cited.setdefault(m.group(1), set()).add(f"{rel}:{i}")
+
     unresolved = []
     for target, where in sorted(cited.items()):
         if not (ROOT / target).exists():
@@ -118,7 +148,7 @@ def main(argv):
     for target, why, where in unresolved:
         print(f"check_doc_paths: {target} - {why}, cited by {', '.join(where)}")
 
-    print(f"check_doc_paths: {len(cited)} path(s) cited across {len(docs)} document(s), "
+    print(f"check_doc_paths: {len(cited)} path(s) cited across {len(docs)} document(s) and {src_read} source(s), "
           f"{len(unresolved)} unresolved")
     return 1 if unresolved else 0
 

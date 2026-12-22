@@ -786,6 +786,9 @@ static void run(char *line)
             }
             if (strstr(buf, "\"chain_verified\":false") != NULL) {
                 printf("chain: NOT verified - %s\n", note[0] ? note : "no reason in the record");
+            } else if (strstr(buf, "\"chain_verified\":null") != NULL) {
+                /* D25: an empty case is neither verified nor refused, and the console used to call it verified. */
+                printf("chain: nothing recorded yet - %s\n", note[0] ? note : "no reason in the record");
             } else if (buf[0]) {
                 printf("chain: verified at the open%s%s\n", note[0] ? " - " : "", note);
             } else {

@@ -1,8 +1,7 @@
 #pragma once
 /* The checkpoint format, version 1: what a provisioning station signs and this device reads and writes.
  *
- * Defined here rather than taken from the station, and documented in docs/PLAN/ITEM-5B-FORMAT.md with the reason for
- * every width. The version field is what makes that a decision instead of a guess: a station writing a different
+ * Defined here rather than taken from the station, and documented in this header with the reason for every width. The version field is what makes that a decision instead of a guess: a station writing a different
  * layout is a different version, and this reader refuses a version it does not know by name rather than parsing it.
  *
  * Layout, all little-endian:

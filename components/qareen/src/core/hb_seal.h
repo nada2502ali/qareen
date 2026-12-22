@@ -2,11 +2,15 @@
 /* D134: the sealed container. One file per artefact: a plaintext header a client can read without a key, then the
  * payload sealed with AES-GCM.
  *
- * The header is authenticated as well as readable. The key id and the plaintext digest are exactly the fields an
- * attacker would move to replay a container against a different record, so they go into the AAD and a change to any
- * of them fails the tag. The two fields that cannot be authenticated and still be useful - the magic and the length -
- * are checked structurally before any crypto runs, and they fail with their own reasons, so a tampered header is not
- * reported as a tampered payload.
+ * The header is authenticated as well as readable. aad_of() covers all 48 bytes of it - magic, version, key id,
+ * length, nonce and digest - so a change to any field fails the tag, and the key id and the plaintext digest in
+ * particular cannot be moved to replay a container against a different record.
+ *
+ * D26: this said the magic and the length could not be authenticated and still be useful, which the AAD has not been
+ * true of since it was widened to the whole header. What is true: the magic, the version and the length are also
+ * checked structurally before any crypto runs, so a header whose magic or length is wrong is refused with its own
+ * sentence instead of arriving as a failed tag. That check is for the sentence a person reads, not for the safety -
+ * the tag already covers those bytes.
  */
 #include <stdbool.h>
 #include <stddef.h>

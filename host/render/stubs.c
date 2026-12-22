@@ -4,8 +4,9 @@
 #include "hb_effect.h"
 #include "hb_boottrust.h"
 // Host-side backends for the renderer. Everything here replaces a service that
-// needs FreeRTOS or a radio; the render caption in docs/screens/README.md says
-// which values are synthetic.
+// needs FreeRTOS or a radio; the caption the renderer records with each frame says
+// which values are synthetic, so the note travels with the picture and not in a
+// document beside it.
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
