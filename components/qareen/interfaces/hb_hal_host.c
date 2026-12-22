@@ -283,7 +283,12 @@ uint8_t hb_hal_wifi_channel(void) { return s_channel; }
  * defines these, because the gate, the lease and the outcome record around a
  * transmit are the same code on both targets and the branch that added them was
  * never compiled here. */
-bool hb_hal_nfc_present(void) { return true; }
+/* N8: the boot self-test's radio step asks the HAL whether the part answers, and a harness that always answers yes can
+ * only ever drive the step's pass. HB_NO_RADIO makes the three probes answer the way a board without the parts does,
+ * while the board profile still claims them - which is the state the step exists for: a claimed part that does not
+ * answer. Unset everywhere else, so no frame changes. */
+static bool no_radio(void) { const char *v = getenv("HB_NO_RADIO"); return v && v[0] && strcmp(v, "0") != 0; }
+bool hb_hal_nfc_present(void) { return !no_radio(); }
 /* The harness's scripted chip. With HB_FAKE_NFC_UID unset the host has no reader path and says
  * so, which is what the device says on a board with no driver. Set, the bytes go through the same
  * codec the device runs, so a frame shows the real conversation - and the tag in it came from an
@@ -339,7 +344,7 @@ hb_result_t hb_hal_nfc_poll(char *u, size_t n)
     if (hb_pn532_uid_hex(uid, len, u, n) == 0) return HB_ERR_ARG;
     return HB_OK;
 }
-bool hb_hal_subghz_present(void) { return true; }
+bool hb_hal_subghz_present(void) { return !no_radio(); }
 hb_result_t hb_hal_subghz_status(char *o, size_t n) { snprintf(o, n, "CC1101 answers on SPI, no receive path yet"); return HB_OK; }
 size_t hb_hal_sensor_count(void) { return 2; }
 const char *hb_hal_sensor_chip(size_t i) { return i == 0 ? "SHT3x" : "unclaimed"; }

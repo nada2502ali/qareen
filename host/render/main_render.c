@@ -3294,11 +3294,13 @@ int main(int argc, char **argv)
      * hop_channel() - the line that asks the radio - and prints the channel it held before, the channel the region
      * would move to, and the channel it holds afterwards, so a check can assert both answers against the target it
      * expected rather than only "different". */
-    /* A18: the boot self-test's radio verdict, given a board and a holder. `bootradio <present> <owner>` prints
-     * 1 for OK and 0 for FAIL, so a check can assert that holding the radio is not evidence of having one. */
+    /* A18/N8: the boot self-test's radio step, run as the step. `bootradio <hold> <holder>` takes the radio in an
+     * app's name when asked and then runs probe_step(3), printing 1 for OK and 0 for anything else - so a check can
+     * assert that holding the radio is not evidence of having one, and the "no radio" state comes from HB_NO_RADIO
+     * in the environment rather than from an argument. */
     if (argc > 3 && !strcmp(argv[1], "bootradio")) {
-        extern int hb_boot_radio_step_test(int present, int owner);
-        printf("ok=%d\n", hb_boot_radio_step_test(atoi(argv[2]), atoi(argv[3])));
+        extern int hb_boot_radio_step_test(int hold, const char *holder);
+        printf("ok=%d\n", hb_boot_radio_step_test(atoi(argv[2]), argv[3]));
         return 0;
     }
     if (argc > 3 && !strcmp(argv[1], "hop")) {

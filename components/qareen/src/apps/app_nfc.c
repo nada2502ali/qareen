@@ -254,10 +254,25 @@ void hb_app_nfc_words(const char **word, const char **l1, const char **l2, uint3
 }
 
 /* The two states a check reads: the one an acquire failure produces, and the one a silent reader produces.
- * Both go through the app's own code rather than setting the number here. */
+ *
+ * N8: "failed" used to call radio_not_taken() with a name - the helper one level below the poll - so a regression in
+ * poll_cb's own wiring, asking the arbiter and describing the refusal it got, passed the check that names the poll.
+ * The radio is taken by another app now, which is the state a device reaches when a page holds it, and poll_cb runs
+ * for real and takes its refusal branch. That needs a device whose image it can check (Q732 refuses a gated effect on
+ * a board that cannot), which is why the harness that drives this runs the crypto binary with the image fixture.
+ *
+ * "mute" stays a state: the sentence for a reader that answered nothing is about the reader, not about the acquire. */
 void hb_app_nfc_simulate(const char *what, const char *owner)
 {
-    if (what && !strcmp(what, "failed")) { radio_not_taken(owner); return; }
+    if (what && !strcmp(what, "failed")) {
+        const char *who = (owner && owner[0]) ? owner : "wifi";
+        hb_lease_t other = HB_LEASE_NONE;
+        bool held = true;
+        (void)hb_hal_radio_acquire(who, HB_RADIO_NFC, HB_EFFECT_RADIO_RX, 0, &other);
+        poll_cb(NULL);
+        hb_hal_radio_give_back(&other, &held, who);
+        return;
+    }
     s_state = NFC_STATE_MUTE;
     s_uid[0] = '\0';
 }

@@ -65,10 +65,25 @@ static step_state_t radio_step_verdict(bool radio_present, bool owner)
 }
 
 #ifdef HB_HOST_BUILD
-/* The harness's way in: the device path below is not compiled here, so the verdict is exposed on its own. */
-int hb_boot_radio_step_test(int present, int owner)
+/* N8: the caller, not the verdict. This used to call radio_step_verdict() with two booleans, so a regression in the
+ * step's own wiring - which state it reads, whether it asks the arbiter at all - passed the check that names the boot
+ * step. probe_step(3) is the step now, and the holder is a real one: an app takes the radio through the arbiter. The
+ * "no radio" state comes from the harness (HB_NO_RADIO), not from an argument, because the step reads the HAL. */
+static step_state_t probe_step(int i, uint32_t *ms);
+
+int hb_boot_radio_step_test(int hold, const char *holder)
 {
-    return radio_step_verdict(present != 0, owner != 0) == STEP_OK ? 1 : 0;
+    const char *who = (holder && holder[0]) ? holder : "wifi";
+    hb_lease_t lease = HB_LEASE_NONE;
+    bool held = false;
+    if (hold) {
+        (void)hb_hal_radio_acquire(who, HB_RADIO_SUBGHZ, HB_EFFECT_RADIO_RX, 0, &lease);
+        held = true;
+    }
+    uint32_t ms = 0;
+    const step_state_t st = probe_step(3, &ms);
+    if (held) hb_hal_radio_give_back(&lease, &held, who);
+    return st == STEP_OK ? 1 : 0;
 }
 #endif
 
@@ -88,13 +103,20 @@ static step_state_t probe_step(int i, uint32_t *ms)
      * tag on the glass: the SIM tag lives in the status strip, boot draws no strip, so fixture_tag:false is the
      * honest record of that, and T9 in check_layout.py fails when the field and the glass disagree either way. A
      * device never compiles this code. */
-    if (i >= 1) {
-        const char *ff = getenv("HB_BOOT_FAIL");
-        if (ff && atoi(ff) == i) return STEP_FAIL;
-        return STEP_SKIP;
+    /* N8: the radio step is the one the checks need to run, and it was inside this block - so probe_step(3) answered
+     * SKIP off a device and the check drove radio_step_verdict() instead of the step that calls it. HB_BOOT_STEP_REAL=1
+     * compiles the step's own case in and answers from the state the run set up (HB_NO_RADIO, the arbiter's holder),
+     * which is the code the device runs. The frames keep their SKIP: the flag is unset when they are drawn, so no frame
+     * gains a green claim from a harness that has no radio. */
+    if (!(i == 3 && getenv("HB_BOOT_STEP_REAL"))) {
+        if (i >= 1) {
+            const char *ff = getenv("HB_BOOT_FAIL");
+            if (ff && atoi(ff) == i) return STEP_FAIL;
+            return STEP_SKIP;
+        }
+        *ms = 0;                  // no measurement exists off-device
+        return STEP_OK;
     }
-    *ms = 0;                      // no measurement exists off-device
-    return STEP_OK;
 #endif
     /* Q396 closed: these durations were invented - 8 ms for the panel, 2 for PSRAM, 31 for the FAT volume, 64 for the
      * radio - and printed as if measured. A plausible number is worse than none: it survives review. Nothing is

@@ -9,10 +9,18 @@ gate.
 The fix was `&&` everywhere, and this is what keeps it: for every gate in the GATES table, a segment that runs a build
 or a sweep must not be followed by `;` before the checker. It reads the table rather than a list of names, so a gate
 added tomorrow is held to the same rule.
+
+N8: it also printed "%d gate(s) read" and compared that number to nothing. A line the read's own regex skipped was a
+gate this check did not look at while the line above it still said the table had been read - the uncovered gate and
+the covered ones sharing one sentence. The count is asserted against the number split_gates.py owns, which is the
+count the runners cut the set with, and a gate either reader misses is named.
 """
 import pathlib
 import re
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import split_gates  # the owner of the gate count, so this check reads it rather than a second copy of it
 
 MAKEFILE = pathlib.Path(__file__).resolve().parent.parent / "render" / "Makefile"
 BUILD = re.compile(r"(^|\s)(make\b|\$\(MAKE\)|\./sweep\.sh|\./render\b)")
@@ -45,12 +53,16 @@ def main():
         return 1
     fails = 0
     read = 0
+    seen = []
     for ln in block:
-        m = re.match(r'\s*([a-z0-9-]+)="(.*)"\s*\\?$', ln)
+        # N8: the name pattern had no underscore, so guard_order, readback_proof, rollback_boundary and
+        # state_sentences were never read by this check - four gates it reported as covered by not looking at them.
+        m = re.match(r'\s*([a-z0-9_-]+)="(.*)"\s*\\?$', ln)
         if not m:
             continue
         name, cmd = m.group(1), m.group(2)
         read += 1
+        seen.append(name)
         # Split keeping the separators, then look for "build ; checker".
         parts = re.split(r"(&&|\|\||;)", cmd)
         for i, part in enumerate(parts):
@@ -63,7 +75,16 @@ def main():
                 fails += 1
                 print("  FAIL gate %s chains a build into its checker with ';' - a failed build is discarded and the "
                       "checker's verdict stands alone" % name)
-    print("check_gate_chain: %d gate(s) read, %d failed" % (read, fails))
+    declared = [n for n, _ in split_gates.gates()]
+    if read != len(declared):
+        fails += 1
+        missed = [n for n in declared if n not in seen]
+        extra = [n for n in seen if n not in declared]
+        print("  FAIL this read saw %d gate(s) and the table holds %d - a gate nobody read is a gate nobody held "
+              "to the rule%s%s" % (read, len(declared),
+                                   (": missed " + ", ".join(missed)) if missed else "",
+                                   (": not in the table " + ", ".join(extra)) if extra else ""))
+    print("check_gate_chain: %d gate(s) read of %d in the table, %d failed" % (read, len(declared), fails))
     return 1 if fails else 0
 
 
