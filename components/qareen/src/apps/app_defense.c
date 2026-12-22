@@ -270,17 +270,30 @@ static void list_deleted_cb(lv_event_t *e)
 }
 
 #ifdef HB_HOST_BUILD
-/* The harness's way into the hop's decision: give it an answer and read the channel back. Without this the
- * only way to see the drift is a radio that refuses a channel, which no scene can produce. */
-int hb_app_defense_hop_test(int next, int ok)
+/* N8: the caller, not the helper. This used to hand hop_result() an answer, so the check that names the hop never ran
+ * hop_channel() - the line that asks the radio and acts on what it said - and a regression in that wiring passed it.
+ * The answer comes from the radio now, through the HAL's own rules: with the capture held by this app a hop is taken,
+ * and with the capture held by another app hb_hal_wifi_set_channel answers busy, which is the state a device reaches
+ * when another page owns the receiver. `start` is the channel the page was showing before the hop. */
+int hb_app_defense_hop_test(int start, int refuse)
 {
+    const char *holder = refuse ? "someone-else" : "defense";
     s_monitoring = true;
-    s_channel = 1;
+    s_channel = (uint8_t)start;
     s_hop_errors = 0;
-    hop_result((uint8_t)next, ok != 0);
+    hb_hal_wifi_promiscuous(holder, true, NULL);
+    hop_channel();
+    hb_hal_wifi_promiscuous(holder, false, NULL);
     const int out = (int)s_channel;
     s_monitoring = false;
     return out;
+}
+
+/* The channel the sweep would move to next, so the check can name the target it expects rather than only "different".
+ * This asks the region, which is an input to the hop and not the decision under test. */
+unsigned hb_app_defense_hop_next_test(int start)
+{
+    return (unsigned)hb_region_next_channel(hb_region_current(), (uint8_t)start);
 }
 
 unsigned hb_app_defense_hop_errors_test(void) { return (unsigned)s_hop_errors; }

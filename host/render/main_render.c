@@ -3290,8 +3290,10 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
     /* A2: the NFC page's words for a poll that never happened, so a check can read the sentence. The state
      * numbers are app_nfc.c's own; 6 is NO_RADIO, the state this app is in when the radio could not be taken. */
-    /* A14: a hop the radio refused must not move the page's channel. `hop <next> <ok>` returns the channel
-     * the app holds afterwards, so a check can assert both answers. */
+    /* A14/N8: a hop the radio refused must not move the page's channel. `hop <start> <refuse>` runs the app's own
+     * hop_channel() - the line that asks the radio - and prints the channel it held before, the channel the region
+     * would move to, and the channel it holds afterwards, so a check can assert both answers against the target it
+     * expected rather than only "different". */
     /* A18: the boot self-test's radio verdict, given a board and a holder. `bootradio <present> <owner>` prints
      * 1 for OK and 0 for FAIL, so a check can assert that holding the radio is not evidence of having one. */
     if (argc > 3 && !strcmp(argv[1], "bootradio")) {
@@ -3300,10 +3302,14 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc > 3 && !strcmp(argv[1], "hop")) {
-        extern int hb_app_defense_hop_test(int next, int ok);
+        extern int hb_app_defense_hop_test(int start, int refuse);
         extern unsigned hb_app_defense_hop_errors_test(void);
-        const int ch = hb_app_defense_hop_test(atoi(argv[2]), atoi(argv[3]));
-        printf("channel=%d\nhop_errors=%u\n", ch, hb_app_defense_hop_errors_test());
+        extern unsigned hb_app_defense_hop_next_test(int start);
+        const int start = atoi(argv[2]);
+        const unsigned next = hb_app_defense_hop_next_test(start);
+        const int ch = hb_app_defense_hop_test(start, atoi(argv[3]));
+        printf("start=%d\nnext=%u\nchannel=%d\nhop_errors=%u\n", start, next, ch,
+               hb_app_defense_hop_errors_test());
         return 0;
     }
     if (argc > 2 && !strcmp(argv[1], "nfcwords")) {
