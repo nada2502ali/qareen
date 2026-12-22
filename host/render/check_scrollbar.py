@@ -137,6 +137,11 @@ def main() -> int:
                 x1, y1k, x2, y2k = key
                 if x1 is None or x2 is None:
                     continue
+                # Q549: a box whose own content is below the overflow threshold cannot own a bar. It is not hiding
+                # anything a person could act on, so a bar beside it belongs to the container that is - and charging it
+                # here reported the row that holds one network as the list that holds twenty-four. The register's plant
+                # for this row is the same line: with it, app-settings stops failing and the bar is counted among the
+                # unmeasured rather than against a box that fits.
                 # The bar sits at the container's right edge and its rows lie inside it - contained, not merely
                 # overlapping: a bar taller than the box it is compared with belongs to something else.
                 if not (x2 - 8 <= x <= x2 + 2 and y0 >= y1k and y1 <= y2k):
@@ -152,6 +157,8 @@ def main() -> int:
                 # than the proportion - app-logs is 31 px tall with 170 px under it and draws an 8 px thumb.
                 exp = max(MIN_THUMB_ROWS, exp)
                 score = abs(bar_h - exp)
+                if groups[key]["sb"] < OVERFLOW_ROWS * (groups[key]["lh"] or 1):
+                    continue
                 if score <= max(3.0, 0.3 * exp) and (best is None or score < best[0]):
                     best = (score, key)
             if best is None:
