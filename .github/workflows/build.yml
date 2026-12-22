@@ -53,6 +53,12 @@ jobs:
           - board: t-deck
             mb: 16
             extra: "sdkconfig.t-deck"
+          # D21: t-display-s3 has a manifest and frames and no row. Its flash class is 16 MB - the vendor's own
+          # specification table says "Flash | 16MB" - and the board symbol in the fragment is what makes the image
+          # this board's rather than the T-Embed's, which shares the class.
+          - board: t-display-s3
+            mb: 16
+            extra: "sdkconfig.t-display-s3"
           # safe-s3 wants 4 MB and no board is offered on it: it is the image-fit measurement, it never appears
           # in boards.json, and its row stays for that reason rather than because a device needs it.
           - board: safe-s3

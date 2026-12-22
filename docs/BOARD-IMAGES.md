@@ -13,10 +13,12 @@ file cannot be two boards' image. Nothing below is optional and nothing below is
 | `cardputer` | 8 MB | `sdkconfig.8mb` | **yes**, `qareen-factory-8mb.bin` since v0.4.0 | the same: the 8 MB class IS the Cardputer build, so this is a naming and copy problem, not a build problem |
 | `t-embed` | 16 MB | `sdkconfig.t-embed` | yes, `qareen-factory-t-embed.bin` | nothing: the build row exists and the release serves it |
 | `t-deck` | 16 MB | `sdkconfig.t-deck` | yes, `qareen-factory-t-deck.bin` | nothing: the build row exists and the release serves it |
+| `t-display-s3` | 16 MB | `sdkconfig.t-display-s3` | **not yet**: the row landed 2026-12-22 and no dispatch has run since | a measured image, and a decision on whether a board with no control surface without a USB host is published as a device |
 | `safe-s3` | 4 MB | `sdkconfig.4mb` | yes, `qareen-factory-4mb.bin` | nothing: it is the image-fit measurement, not a board, and it never appears in `boards.json` |
 
-`t-display-s3` is not in this table on purpose: it has no control surface without a USB host, so it stays a manifest
-and a set of frames and is not published as a device.
+`t-display-s3` was left out of this table on purpose until 2026-12-22: it has no control surface without a USB host,
+so it stays a manifest and a set of frames. Every board is built, so it has a row now, and the row is unmeasured -
+whether the image is published as a device is still open.
 
 ## The matrix
 

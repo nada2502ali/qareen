@@ -1,0 +1,11 @@
+# The T-Display S3: 16 MB, the default partition table, and the board symbol that decides the profile. The flash
+# class is the vendor's: wiki.lilygo.cc/products/t-display-series/t-display-s3 states "Flash | 16MB" in its
+# specification table, read 2026-12-22. The base sdkconfig selects the T-Embed CC1101, so the previous default is
+# unset explicitly here rather than left to the order the defaults are applied in: two board symbols set at once is a
+# build for neither board.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_HB_BOARD_T_DISPLAY_S3=y
+# CONFIG_HB_BOARD_T_EMBED_CC1101 is not set
