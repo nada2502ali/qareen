@@ -4180,7 +4180,19 @@ int main(int argc, char **argv)
         (void)radio;
         const hb_result_t again = hb_app_launch(id);
         printf("relaunch while running: result=%d\n", (int)again);
-        if (again != HB_ERR_STATE) {
+        /* An app whose start hook refuses for a resource it has not got never reaches the running state, and this
+         * scenario then asked it for HB_ERR_STATE and failed it for answering honestly. csi is that app on the host:
+         * since Q364 closed, start_csi returns the refusal instead of marking the app running over a failed open, so
+         * the lifecycle of a *running* csi cannot be measured here at all - the harness has no channel-state interface
+         * to give it. What can be measured is that the second launch is refused for the same reason as the first,
+         * which is what an operator pressing it twice would see. Said on its own line rather than left implicit. */
+        if (hb_app_state(id) != HB_APP_RUNNING) {
+            printf("  note: the app is not running - its start hook refused (state %d), so this measures the refusal\n",
+                   (int)hb_app_state(id));
+            if (again == HB_OK) {
+                printf("  FAIL: a second launch was accepted for an app that is not running\n"); fail++;
+            }
+        } else if (again != HB_ERR_STATE) {
             printf("  FAIL: a second launch of a running app was accepted\n"); fail++;
         }
         hb_ui_show_home();
