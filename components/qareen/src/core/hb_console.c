@@ -249,6 +249,16 @@ static hb_result_t body_perm_revoke_all(void *ctx, hb_effect_proof_t *proof)
     return HB_OK;
 }
 
+/* N1: the other half of the same write. The console could take every grant away and could not give one, so a device
+ * with no Settings row for a bit had no way to grant it at all - and the Wi-Fi join and the access point need
+ * HB_PERM_NET_CONFIG, which the page did not list. The bit is carried in ctx as the mask hb_perm_from_name resolved. */
+static hb_result_t body_perm_grant(void *ctx, hb_effect_proof_t *proof)
+{
+    (void)proof;
+    const uint32_t bit = (uint32_t)(uintptr_t)ctx;
+    return hb_perm_grant(bit);
+}
+
 /* Q333: a write command is refused until someone at this console has proved they hold the PIN.
  * With no PIN set there is nothing to prove, and the refusal says which of the two it is.
  *
@@ -849,6 +859,20 @@ static void run(char *line)
     // Writes.
     if (!strcmp(line, "perm") && arg && !strcmp(arg, "revoke-all")) {
         if (console_write("perm-revoke-all", body_perm_revoke_all, NULL)) printf("all permissions revoked\n");
+        return;
+    }
+    /* N1: the grant. Without it the only permission write on the device was the revoke, so a capability the Settings
+     * page does not offer could never be granted: the Wi-Fi join and the access point ask for HB_PERM_NET_CONFIG and
+     * the page listed six bits without it. The name is resolved before the write, so a typo is answered here rather
+     * than by a gate that cannot tell which bit was meant. */
+    if (!strcmp(line, "perm") && arg && !strncmp(arg, "grant ", 6)) {
+        uint32_t bit = 0;
+        if (!hb_perm_from_name(arg + 6, &bit)) {
+            printf("perm: no permission called '%.16s'. The names are storage-r, storage-w, net-read, net-config,\n"
+                   "      rf, gpio, ir, nfc, sys-admin, rf-tx.\n", arg + 6);
+        } else if (console_write("perm-grant", body_perm_grant, (void *)(uintptr_t)bit)) {
+            printf("%s granted\n", hb_perm_name(bit));
+        }
         return;
     }
     if (!strcmp(line, "lock")) {

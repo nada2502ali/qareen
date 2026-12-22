@@ -451,11 +451,20 @@ static void join_cb(lv_event_t *e)
         snprintf(b, sizeof(b), "joining %s %02x:%02x:%02x:%02x:%02x:%02x", s_picked.ssid,
                  s_picked.bssid[0], s_picked.bssid[1], s_picked.bssid[2],
                  s_picked.bssid[3], s_picked.bssid[4], s_picked.bssid[5]);
-    else if (r == HB_ERR_PERM)
-        /* A join transmits, so the gate decides it with the scoped authority - and a
-         * device with no scope for it refuses here rather than at the first frame. The
-         * old line printed the raw code, which told the person nothing they could act on. */
-        snprintf(b, sizeof(b), "%s needs a scope: 'token' on the serial console installs one", s_picked.ssid);
+    else if (r == HB_ERR_PERM) {
+        /* N1: the gate's own decision, printed as the gate words it. This line used to print the scope sentence for
+         * every permission refusal - the capability that was never granted and the disowned image included - and sent
+         * the person to the console for a token that cannot change a permission. The row is C36: the device is a
+         * client of a network that already exists, not a transmitter, which is why a join is not C13. The scope
+         * decision keeps the sentence that says where the token comes from, because the gate's own words do not. */
+        const int d = hb_hal_radio_refusal_decision();
+        if (d == HB_GATE_REFUSED_SCOPE || d == HB_GATE_REFUSED_TOKEN) {
+            snprintf(b, sizeof(b), "%s needs a scope: 'token' on the serial console installs one", s_picked.ssid);
+        } else {
+            const char *why = hb_hal_radio_refusal();
+            snprintf(b, sizeof(b), "%s", why ? why : "refused: the gate recorded no decision");
+        }
+    }
     else snprintf(b, sizeof(b), "cannot join %s (%d)", s_picked.ssid, (int)r);
     say(b, r == HB_OK ? HB_C_OK : HB_C_WARN);
 }

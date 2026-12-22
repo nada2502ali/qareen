@@ -333,7 +333,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
         lv_obj_set_style_pad_bottom(w, 2, 0);
     }
     static const uint32_t BITS[] = {
-        HB_PERM_NET_READ, HB_PERM_STORAGE_W, HB_PERM_HW_GPIO, HB_PERM_HW_NFC, HB_PERM_RF_TX, HB_PERM_SYS_ADMIN,
+        /* N1: HB_PERM_NET_CONFIG is the bit the Wi-Fi join and the access point ask for, and it was in neither
+         * this list nor any console command - so the gate's own sentence, "grant it in Settings > Permissions",
+         * pointed at a page with no such row and the two features were unreachable for the life of the device. */
+        HB_PERM_NET_READ, HB_PERM_NET_CONFIG, HB_PERM_STORAGE_W, HB_PERM_HW_GPIO, HB_PERM_HW_NFC, HB_PERM_RF_TX,
+        HB_PERM_SYS_ADMIN,
     };
     for (size_t i = 0; i < sizeof BITS / sizeof BITS[0]; i++) {
         lv_obj_t *r = hb_sheet_row_switch(body, hb_perm_name(BITS[i]), NULL, hb_perm_check(BITS[i]),

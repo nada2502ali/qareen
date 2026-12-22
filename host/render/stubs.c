@@ -59,9 +59,14 @@ const char *hb_perm_name(uint32_t b)
     case HB_PERM_STORAGE_R: return "Storage read";
     case HB_PERM_STORAGE_W: return "Storage write";
     case HB_PERM_NET_READ: return "Network read";
+    /* N1: this table and hb_perm.c's had drifted, so the Settings page drew "?" for System admin and, once the
+     * permission row was added, for Network config - a stub that answers a different name than the device turns a
+     * frame into a picture of the stub. The names are hb_perm.c's, in the same order. */
+    case HB_PERM_NET_CONFIG: return "Network config";
     case HB_PERM_HW_GPIO: return "GPIO";
     case HB_PERM_HW_NFC: return "NFC reader";
     case HB_PERM_RF_TX: return "Radio transmit";
+    case HB_PERM_SYS_ADMIN: return "System admin";
     default: return "?";
     }
 }

@@ -80,6 +80,30 @@ void hb_perm_revoke_all(void)
     else HB_LOGI("perm", "revoke-all changed nothing: nothing was granted");
 }
 
+/* N1: the console's names. One table, and the help line lists what it holds - a command whose argument the help
+ * does not name is a command a person has to guess. */
+static const struct { const char *name; uint32_t bit; } PERM_NAMES[] = {
+    { "storage-r", HB_PERM_STORAGE_R },
+    { "storage-w", HB_PERM_STORAGE_W },
+    { "net-read",  HB_PERM_NET_READ  },
+    { "net-config", HB_PERM_NET_CONFIG },
+    { "rf",        HB_PERM_HW_RF     },
+    { "gpio",      HB_PERM_HW_GPIO   },
+    { "ir",        HB_PERM_HW_IR     },
+    { "nfc",       HB_PERM_HW_NFC    },
+    { "sys-admin", HB_PERM_SYS_ADMIN },
+    { "rf-tx",     HB_PERM_RF_TX     },
+};
+
+bool hb_perm_from_name(const char *name, uint32_t *out)
+{
+    if (!name || !out) return false;
+    for (size_t i = 0; i < sizeof PERM_NAMES / sizeof PERM_NAMES[0]; i++) {
+        if (!strcmp(name, PERM_NAMES[i].name)) { *out = PERM_NAMES[i].bit; return true; }
+    }
+    return false;
+}
+
 const char *hb_perm_name(uint32_t bit)
 {
     switch (bit) {

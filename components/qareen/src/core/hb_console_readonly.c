@@ -61,6 +61,9 @@ static void help(bool recovery, hb_boot_state_t boot_state)
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
     /* Q399: the revoke-everything write, and the console's help lists every command the dispatch answers. */
     printf("  perm revoke-all clear every permission grant, PIN required\n");
+    /* N1: the console could only take grants away. */
+    printf("  perm grant <name>   grant one: storage-r, storage-w, net-read, net-config, rf, gpio, ir, nfc,\n"
+           "                      sys-admin, rf-tx; PIN required\n");
     /* Item 33: the press that begins a real case. Under the gated heading because it goes through console_write -
      * it writes the store and the card - and the id is generated rather than typed. */
     printf("  case begin [name]   begin a case; the id is generated, never typed\n");

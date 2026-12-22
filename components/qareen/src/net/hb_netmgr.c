@@ -108,7 +108,11 @@ hb_result_t hb_netmgr_ap_start(void)
          * reported as a busy radio with an empty owner name, which sent the operator to a screen that could
          * not help them: no token changes a permission that was never granted. */
         if (mr == HB_ERR_PERM) {
-            HB_LOGW("net", "AP refused by the gate: HB_PERM_NET_CONFIG is not granted");
+            /* N1: this line named a bit for every gate refusal, including the scope and image ones, so an
+             * operator reading the log was sent to a permission that was not the reason. The gate records its
+             * decision and this prints it. */
+            HB_LOGW("net", "AP refused by the gate: %s",
+                    hb_hal_radio_refusal() ? hb_hal_radio_refusal() : "no decision recorded");
             return HB_ERR_PERM;
         }
         HB_LOGE("net", "AP refused: the radio is held by %s", hb_hal_radio_owner());
@@ -190,7 +194,8 @@ hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8
          * gate refused the join, or another owner holds the radio. Reporting a
          * gate refusal as "busy" sends the operator to the wrong screen. */
         if (took == HB_ERR_PERM) {
-            HB_LOGW("net", "join refused by the gate: HB_PERM_NET_CONFIG is not granted");
+            HB_LOGW("net", "join refused by the gate: %s",
+                    hb_hal_radio_refusal() ? hb_hal_radio_refusal() : "no decision recorded");
             return HB_ERR_PERM;
         }
         HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());
