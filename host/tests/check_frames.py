@@ -85,11 +85,40 @@ def main() -> int:
         if rec.get("page_scroll") and not rec.get("scroll_proves"):
             bad.append(f"{p.name}: drawn at offset {rec.get('page_scroll')} with no sentence saying "
                        f"an offset is not a drag")
+    # D13: a sweep that died halfway used to pass, because this counted the frames it found and said "N frames, all
+    # rendered from X" over whatever subset was there. The expected set is the one the tree commits: frames.sha256 names
+    # every frame a full sweep draws, and the sweep records what it drew in .checked-frames beside the boards. The two
+    # counts must agree - fewer is a sweep that stopped, and a frame on disk that the sweep did not record is a frame
+    # nothing says was drawn.
+    manifest = ROOT / "host/render/frames.sha256"
+    listed = None
+    for cand in (d / ".checked-frames", d.parent / ".checked-frames"):
+        if cand.exists():
+            listed = cand
+            break
+    if not manifest.exists():
+        bad.append("frames.sha256 is missing, so the expected set is unknown")
+    elif listed is None:
+        bad.append(f"no .checked-frames beside {d} - nothing records what drew these frames, so a partial sweep "
+                   f"cannot be told from a full one")
+    else:
+        want_n = len([l for l in manifest.read_text(encoding="utf-8").splitlines() if l.strip()])
+        got_n = len([l for l in listed.read_text(encoding="utf-8").splitlines() if l.strip()])
+        if got_n != want_n:
+            bad.append(f"the sweep recorded {got_n} frame(s) and frames.sha256 names {want_n} - "
+                       f"{'a sweep that stopped early' if got_n < want_n else 'frames the manifest does not know'}")
+        recorded = {l.strip() for l in listed.read_text(encoding="utf-8").splitlines() if l.strip()}
+        for sub in (boards or [d]):
+            for ppm in sorted(sub.glob("*.ppm")):
+                rel = ppm.relative_to(d.parent).as_posix() if boards else f"{d.name}/{ppm.name}"
+                if rel not in recorded and ppm.name not in recorded:
+                    bad.append(f"{rel}: a frame on disk that the sweep did not record")
     if bad:
         for b in bad:
             print(f"check_frames: {b}")
         return 1
-    print(f"check_frames: {len(layouts)} frames, all rendered from {want}")
+    print(f"check_frames: {len(layouts)} frames, all rendered from {want}, {got_n if listed is not None else 0} "
+          f"recorded of {want_n if manifest.exists() else 0} the manifest names")
     return 0
 
 if __name__ == "__main__":

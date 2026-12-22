@@ -106,7 +106,11 @@ MBED_URL := https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$(MBED
 # Q763: the crypto build carries the real boot check as well as the real verifier, so a manifest the harness's own card
 # holds is read and judged by the code the device runs. It is here and not in SRC_HB on purpose - the plain build must
 # stay unable to show a provisioned board, and the frames it draws must not change because a fixture exists.
-OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
+# A3: the sources that need mbedtls. They are compiled by the crypto binary only, and they are named here rather
+# than in SRC_HB because the plain build has no mbedtls to link against - and named at all because a device source
+# that no host build compiles is a source no host gate sees (check_srcset says so).
+SRC_CRYPTO := ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_imagewin.c
+OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_CRYPTO) $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
 render-crypto: $(OBJC) $(MBED_LIB) $(TREE_SRC) $(GEN_DIR)/hb_build.h
@@ -495,7 +499,7 @@ docs: render
 # against components/qareen/CMakeLists.txt so the gate cannot drift from the
 # device build the way hb_sys.c did.
 print-src:
-	@for f in $(SRC_HB); do echo $$f; done
+	@for f in $(SRC_HB) $(SRC_CRYPTO); do echo $$f; done
 
 # Fails when a device source is neither compiled here nor excluded with a reason. Q357: this runs first in the
 # tests target, ahead of the suites, because a suite that tests a file no image compiles proves nothing and looks

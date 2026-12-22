@@ -20,7 +20,6 @@ src/core/hb_boottrust_card.c  needs ESP-IDF (esp_* headers or NVS); not in the h
 src/core/hb_chain.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
 src/core/hb_config.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
 src/core/hb_console.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
-src/core/hb_crypto.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
 src/core/hb_evidence.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
 src/core/hb_lock.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
 src/core/hb_manifest.c  needs ESP-IDF (esp_* headers or NVS); not in the host build
