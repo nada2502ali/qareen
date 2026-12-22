@@ -53,6 +53,25 @@ static uint8_t face_class(void)
 
 static const hb_faces_t *faces(void) { return &hb_faces[face_class()]; }
 
+/* A18: the radio step asks whether this board has a radio, not whether something is holding one. It accepted
+ * hb_hal_radio_owner() as evidence too, so an app that had taken the radio satisfied a boot probe - the probe
+ * then reported a part present because a page was open, which is the opposite of what it is for. The owner is
+ * still passed in, because the verdict is the thing worth being able to drive from a harness, and a parameter
+ * the function ignores is how the next reader sees that the owner is not evidence. */
+static step_state_t radio_step_verdict(bool radio_present, bool owner)
+{
+    (void)owner;   /* deliberately not evidence: holding the radio is not having one */
+    return radio_present ? STEP_OK : STEP_FAIL;
+}
+
+#ifdef HB_HOST_BUILD
+/* The harness's way in: the device path below is not compiled here, so the verdict is exposed on its own. */
+int hb_boot_radio_step_test(int present, int owner)
+{
+    return radio_step_verdict(present != 0, owner != 0) == STEP_OK ? 1 : 0;
+}
+#endif
+
 static step_state_t probe_step(int i, uint32_t *ms)
 {
     const hb_sys_state_t *st = hb_sys_state();
@@ -93,7 +112,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
         const hb_caps_t *cap = hb_caps_active();
         if (!cap || !(cap->devices & HB_DEV_PROBE_MASK))
             return STEP_SKIP;
-        return (st->radio_present || hb_hal_radio_owner()) ? STEP_OK : STEP_FAIL;
+        return radio_step_verdict(st->radio_present, hb_hal_radio_owner()[0] != '\0');
     }
     case 4: *ms = 0;  return STEP_SKIP;                                // NFC not probed yet
     case 5: *ms = 0;  return STEP_SKIP;                                // device key not read yet

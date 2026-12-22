@@ -3254,6 +3254,13 @@ int main(int argc, char **argv)
      * numbers are app_nfc.c's own; 6 is NO_RADIO, the state this app is in when the radio could not be taken. */
     /* A14: a hop the radio refused must not move the page's channel. `hop <next> <ok>` returns the channel
      * the app holds afterwards, so a check can assert both answers. */
+    /* A18: the boot self-test's radio verdict, given a board and a holder. `bootradio <present> <owner>` prints
+     * 1 for OK and 0 for FAIL, so a check can assert that holding the radio is not evidence of having one. */
+    if (argc > 3 && !strcmp(argv[1], "bootradio")) {
+        extern int hb_boot_radio_step_test(int present, int owner);
+        printf("ok=%d\n", hb_boot_radio_step_test(atoi(argv[2]), atoi(argv[3])));
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "hop")) {
         extern int hb_app_defense_hop_test(int next, int ok);
         extern unsigned hb_app_defense_hop_errors_test(void);
