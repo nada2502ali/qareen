@@ -355,6 +355,13 @@ static const char *state_word(void)
     return "IDLE";
 }
 
+#ifdef HB_HOST_BUILD
+/* A10: the wedge, drivable. The harness sets the flag a running scan would have set, leaves the app the way back does,
+ * and reads the word the page would draw - which is the only way to show this state without a crash on a board. */
+void hb_app_wifi_test_busy(bool busy) { s_busy = busy; s_stopping = false; s_completed = !busy; }
+const char *hb_app_wifi_state_word(void) { return state_word(); }
+#endif
+
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
@@ -840,7 +847,17 @@ static void show_list(void)
     refresh();
 }
 
-static hb_result_t start(void) { s_dirty = true; return HB_OK; }
+static hb_result_t start(void)
+{
+    /* A10: the flags a scan sets are reset on the way in as well as on the way out. hb_app relaunches an app without
+     * resetting its statics, so a worker that died mid-scan left s_busy set and this page said SCANNING - with no scan
+     * running, and the Scan row answering "scan already running" for the rest of the boot. */
+    s_busy = false;
+    s_stopping = false;
+    s_completed = false;
+    s_dirty = true;
+    return HB_OK;
+}
 
 static void stop(void)
 {
@@ -858,6 +875,14 @@ static void stop(void)
     s_opt = NULL;
     s_mode = 0;
     s_sel = -1;
+    /* A10: the wedge. A scan in flight when the app is left - or a worker that crashed before its own exit path - left
+     * s_busy and s_stopping set for the rest of the boot, because only the worker's success path and the failed-start
+     * branch cleared them. The page then said SCANNING with nothing running and the Scan row refused every press. The
+     * worker is still the only releaser of the lease; these are this module's own flags, and they belong to the page
+     * that is being torn down. */
+    s_busy = false;
+    s_stopping = false;
+    s_completed = true;
 }
 
 static const hb_app_t APP = {

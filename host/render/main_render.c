@@ -4329,6 +4329,26 @@ int main(int argc, char **argv)
     // path is the device's: the HAL's poll (here from HB_TYPE), hb_reader_map, and the indevs hb_input_indev creates
     // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
     // widget works, not that a person can reach it.
+    // "wifiwedge": A10's state, driven through the app's own lifecycle. A scan in flight when the app is left used to
+    // leave the module's busy flag set for the rest of the boot, so the page that came back said SCANNING with nothing
+    // running. The flag is set the way a running scan sets it, back leaves the app the way the person does, and the
+    // word printed is the one the page would draw.
+    if (argc > 1 && !strcmp(argv[1], "wifiwedge")) {
+        extern void hb_app_wifi_test_busy(bool busy);
+        extern const char *hb_app_wifi_state_word(void);
+        hb_ui_show_home();
+        settle(200);
+        hb_ui_open_app("wifi");
+        settle(200);
+        hb_app_wifi_test_busy(true);
+        hb_ui_back();
+        settle(200);
+        hb_ui_open_app("wifi");
+        settle(200);
+        printf("state=%s\n", hb_app_wifi_state_word());
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "backlocked")) {
         /* Q668 closed: both directions, because the defect was a guard that answered a different question and only one of
          * these two cases can see that. A PIN is set in both. On the lock the frame must not change and the lock
