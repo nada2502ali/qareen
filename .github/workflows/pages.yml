@@ -40,6 +40,47 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # The site is a claim about a commit, and until this step existed it was a claim the gates had not made: pages.yml
+      # and gates.yml both fire on a push to main and neither knows about the other, so a commit whose gates failed
+      # still published. This asks the API for the gates run on this commit and refuses to publish until it is green -
+      # the badge, the site and main are then the same statement. It waits rather than racing: the two runs start
+      # together and the gates take longer than the site.
+      - name: refuse to publish a commit the gates have not passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="${{ github.api_url }}/repos/${{ github.repository }}/actions/workflows/gates.yml/runs?head_sha=${{ github.sha }}"
+          for i in $(seq 1 40); do
+            if ! json=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+                 -H "Accept: application/vnd.github+json" "$api"); then
+              echo "::error::could not read the gates runs at $api, so nothing says this commit passed and the site is not published."
+              exit 1
+            fi
+            verdict=$(printf '%s' "$json" | jq -r '
+              [.workflow_runs[]] as $r
+              | if ($r | length) == 0 then "none"
+                elif ([$r[] | select(.status == "completed")] | length) == 0 then "running"
+                else (($r | map(select(.status == "completed")) | sort_by(.run_started_at) | last).conclusion // "unknown")
+                end')
+            case "$verdict" in
+              success)
+                echo "the gates passed on ${{ github.sha }}; publishing"
+                exit 0
+                ;;
+              none|running)
+                echo "gates on ${{ github.sha }}: ${verdict} (attempt $i of 40); waiting 30 s"
+                sleep 30
+                ;;
+              *)
+                echo "::error::the gates on ${{ github.sha }} concluded '${verdict}', so the site is not published from it."
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::the gates on ${{ github.sha }} had not finished after 20 minutes, so nothing says this commit passed and the site is not published."
+          exit 1
+
       - uses: actions/checkout@v5
         with:
           # The site is read from the default branch, which is the ref the environment admits.
