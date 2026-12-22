@@ -28,15 +28,13 @@ Two things this extraction already shows:
   `HB_INPUT_NONE`: a serial console and a fallback profile, neither of them a control
   surface, so neither is a user-facing target.
 
-## The keyboard pin maps are missing
+## The keyboards have not run on a board
 
-`cardputer` and `t-deck` both declare `HB_DEV_KEYBOARD`, and neither manifest has a
-single pin for it: no rows, no columns, no interrupt line, no controller address.
-That is why `hb_hal_input.c` drives an encoder or a trackball and says a keyboard
-needs its own driver. Writing that driver without the pins would be inventing them,
-which is what D97 refuses for t-watch-s3. The pins have to come from the same
-documents the rest of each manifest cites (M5Stack's Cardputer pin map, LilyGo's
-T-Deck pin table), read and recorded here before the driver exists.
+`cardputer` and `t-deck` both declare `HB_DEV_KEYBOARD` and both carry the pins for
+it here: `kb_sel` and `kb_in` for the Cardputer's matrix, `kb_i2c_addr` and `kb_int`
+for the T-Deck's I2C keyboard. `hb_hal_input.c` drives both. Neither keyboard has
+run on a board - the drivers are compiled and exercised on the host harness only -
+so a board that types is still unproven.
 
 The five capability families (CC1101 sub-GHz, NRF24, NFC, IR, GPS) get declared
 here as a bus plus a device, per docs/BOARD-PROFILES.md. CC1101, PN532 and IR are

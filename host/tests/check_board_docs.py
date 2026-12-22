@@ -53,6 +53,36 @@ def manifest_inputs():
     return out
 
 
+def keyboard_gap():
+    """Boards that declare HB_DEV_KEYBOARD and carry no keyboard pin field with a value.
+
+    D5: the manifests README had a section saying neither keyboard manifest has a single pin for it. cardputer.json
+    carries kb_sel (3 rows) and kb_in (7 columns); t-deck.json carries kb_i2c_addr 0x55 and kb_int 46. A section that
+    says the pins are missing while both manifests carry them is a document telling a reader the work is blocked on a
+    document they already have.
+    """
+    out = []
+    for p in sorted(MANIFESTS.glob("*.json")):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+        if not isinstance(d, dict) or "HB_DEV_KEYBOARD" not in str(d.get("devices", "")):
+            continue
+        pins = False
+        for key in ("kb_sel", "kb_in"):
+            v = d.get(key)
+            if isinstance(v, list) and v:
+                pins = True
+        for key in ("kb_i2c_addr", "kb_int"):
+            v = d.get(key)
+            if isinstance(v, int) and v >= 0:
+                pins = True
+        if not pins:
+            out.append(p.stem)
+    return out
+
+
 def main():
     fails = 0
     built = built_boards()
@@ -83,6 +113,20 @@ def main():
             if board in line and kind != "HB_INPUT_NONE":
                 fails += 1
                 print("  FAIL the README puts %s beside HB_INPUT_NONE, and its manifest declares %s" % (board, kind))
+
+    # D5: the keyboard section may exist only when a keyboard board really is missing its pins, and then it has to
+    # name that board. A section about pins the manifests carry is a document that has outlived its subject.
+    if "The keyboard pin maps are missing" in text:
+        gap = keyboard_gap()
+        if not gap:
+            fails += 1
+            print("  FAIL the README says the keyboard pin maps are missing, and every keyboard manifest carries its "
+                  "pins: %s" % ", ".join(sorted(p.stem for p in MANIFESTS.glob("*.json"))))
+        else:
+            for board in gap:
+                if board not in text:
+                    fails += 1
+                    print("  FAIL %s declares HB_DEV_KEYBOARD with no pins and the README does not name it" % board)
 
     print("check_board_docs: %d built board(s), %d manifest(s), %d row(s) read, %d failed"
           % (len(built), len(inputs), len(rows), fails))
