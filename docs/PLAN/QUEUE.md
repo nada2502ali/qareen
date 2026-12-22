@@ -455,8 +455,7 @@ crash and restarts once, a second leaves the app `FAILED` without restarting, a 
 Removing the exit call from `task_entry` failed seven of its thirteen checks, measured before the fix went back in.
 The harness cannot show when a real scheduler runs the body or that a real blocking receive waits; the suite header
 says so. A body that never returns cannot be timed out on the host either: the pump's bound is on dispatches, and a
-real timeout needs a separate process, which is the idea recorded in `ITEM-Q400-CRASH.md` and not built under the
-freeze.
+real timeout needs a separate process, which is the idea recorded on this row and not built under the freeze.
 *Why here:* it was the last thing the crash counter needed to be a path an operator can walk rather than a value built
 and never read.
 
@@ -467,7 +466,8 @@ high-water rollback counts looked exactly like a device that booted. The rollbac
 that wipe re-opened a window the product says it closed. init now erases nothing and returns `HB_ERR_FULL` or
 `HB_ERR_VERSION`, which are two codes because the two conditions are not the same repair and only one is data loss;
 `hb_config_erase()` stays the one path that erases and keeps no caller on a boot path. The suite needed a fake the
-tree did not have - `host/port/include/nvs.h`, `nvs_flash.h` and `stub_nvs.c`, which record the calls they receive -
+tree did not have - the two ESP-IDF headers, `host/port/include/nvs.h` and `host/port/include/nvs_flash.h`, and a
+stub behind them that records the calls it receives -
 and `test_config_wipe` asserts call counts, not only return values, because the pre-fix code erased and came back
 `HB_OK`: a result-only suite would have passed on the defect. Pre-fix body swapped in: six checks red on both
 conditions, measured before the fix went back. No frame: the row changes what a boot path returns and adds no

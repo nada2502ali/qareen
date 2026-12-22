@@ -37,6 +37,24 @@ DOCS = ["docs/PLAN/QUEUE.md", "docs/GATES.md"]
 # list is what makes it a path rather than a word, and a directory citation (`docs/AUDIT/`) is a place, not a file.
 CITE = re.compile(r"`((?:docs|host|components|site)/[A-Za-z0-9._/-]+\.(?:md|py|sh|json|patch|tsv|txt|c|h))`")
 
+# D8: a bare file name in backticks is a citation too, and the regex above could not see one - so a row citing
+# `ITEM-Q400-CRASH.md` survived a gate written to catch exactly that. A bare name resolves against the citing
+# document's own directory first, then the tree root, because that is how a reader follows it.
+CITE_BARE = re.compile(r"`([A-Za-z0-9._-]+\.(?:md|py|sh|json|patch|tsv|txt|c|h))`")
+
+# Names that are prose rather than citations: a file the document is talking about by name, where the file is
+# somewhere this check does not resolve (another project's file, a name in an example, a file the device writes).
+BARE_ALLOW = {
+    "system.log",           # the log the device writes, not a file in this tree
+    "manifest.bin",         # a file on the card
+    "manifest.sig",
+    "sdkconfig.defaults",
+    "frames.txt",           # written by the renderer beside its frames
+    "note-0001.txt",        # a file a case capture writes
+    "hb_probe_uncalled.c",  # a name planted for a red proof, never a file in the tree
+    "stubs.c",              # a per-file coverage table names it by basename; two exist, and the row is not a citation
+}
+
 
 def tracked(rel):
     """Is this path in git? A path that is not is one a reader of the repository cannot open."""
@@ -45,7 +63,20 @@ def tracked(rel):
     return out.returncode == 0
 
 
+def index_by_basename():
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True)
+    idx = {}
+    for line in out.stdout.splitlines():
+        idx.setdefault(pathlib.Path(line).name, []).append(line)
+    return idx
+
+
+BY_BASENAME = {}
+
+
 def main(argv):
+    global BY_BASENAME
+    BY_BASENAME = index_by_basename()
     docs = argv[1:] or DOCS
     cited = {}
     for rel in docs:
@@ -53,8 +84,29 @@ def main(argv):
         if not path.exists():
             print(f"check_doc_paths: {rel} is not in the tree, so it cites nothing")
             return 1
-        for m in CITE.finditer(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for m in CITE.finditer(text):
             cited.setdefault(m.group(1), set()).add(rel)
+        for m in CITE_BARE.finditer(text):
+            name = m.group(1)
+            if name in BARE_ALLOW:
+                continue
+            here = (pathlib.Path(rel).parent / name).as_posix()
+            if (ROOT / here).exists():
+                cited.setdefault(here, set()).add(rel)
+                continue
+            if (ROOT / name).exists():
+                cited.setdefault(name, set()).add(rel)
+                continue
+            # A bare name a reader follows by searching the tree: unique by basename is a citation, several is an
+            # ambiguity the document has to resolve, and none is the defect this check is for.
+            hits = BY_BASENAME.get(name, [])
+            if len(hits) == 1:
+                cited.setdefault(hits[0], set()).add(rel)
+            elif len(hits) > 1:
+                cited.setdefault(name + " (ambiguous: %d in the tree)" % len(hits), set()).add(rel)
+            else:
+                cited.setdefault(name, set()).add(rel)
 
     unresolved = []
     for target, where in sorted(cited.items()):
