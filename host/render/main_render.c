@@ -510,7 +510,7 @@ static const char *const *wifi_row(void) { s_wifi[0] = hb_app_wifi_scan_row(); s
  * so the chip was a string the product no longer drew anywhere and an accessor existed only to feed it. Both are gone
  * with this line: an expectation is a statement about the page a person reads. */
 /* The sort word is drawn with the count behind it ("STRONGEST FIRST - 6 NETWORKS"), and E1 matches a whole label
- * (Q877), so the expectation is the label the page draws rather than the first two words of it. The fixture this
+ * (Q8), so the expectation is the label the page draws rather than the first two words of it. The fixture this
  * scene renders with is six networks. */
 static const char *const s_networks_expect[] = { "STRONGEST FIRST - 6 NETWORKS", NULL };
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
@@ -684,7 +684,7 @@ static const char *const *caps_gated(void)
     const hb_claim_t *c = hb_claim_by_id("C31");
     s_caps[0] = c ? c->text : "";
     /* The decision word is not a label of its own on this page: it is the last word of the axes sentence, and the
-     * section header the row sits under is not drawn for a page with one row. E1 matches a whole label now (Q877),
+     * section header the row sits under is not drawn for a page with one row. E1 matches a whole label now (Q8),
      * so the expectation is the sentence that carries the word, not the word - which only ever matched as a
      * substring of it. */
     s_caps[1] = "nothing observed  not confirmed decision: GATED";
