@@ -530,6 +530,15 @@ static const char *const *sensor_row(void)
 }
 #define W_SENSORS sensor_row()
 
+/* D10: the monitor page draws eight reading rows, and the sentence that counts them in hb_claims.h is checked here, on
+ * the glass, rather than by counting calls in app_monitor.c - a count read off the source is a second reading of the
+ * same file, not a measurement. A row added, removed or renamed moves this frame and the frame check names the label
+ * that is gone. The REFRESH row is an action, not a reading, and is not in this list. */
+static const char *const W_MONITOR[] = {
+    "SoC temperature", "Internal RAM", "RAM free", "PSRAM free", "Storage used",
+    "Uptime", "Radio", "Events dropped", NULL
+};
+
 // The recovery page carries the same three facts on every board whatever state
 // it is in: which state, what that means, and what to do next. The frame name
 // says which of the three it is.
@@ -754,6 +763,7 @@ static const char *const *expect_for(const char *name, const char *app)
     if (!strcmp(app, "mission")) return mission_state_expect();
     if (!strcmp(app, "wifi")) return W_WIFI;
     if (!strcmp(app, "sensors")) return W_SENSORS;
+    if (!strcmp(app, "monitor")) return W_MONITOR;
     return NULL;
 }
 
