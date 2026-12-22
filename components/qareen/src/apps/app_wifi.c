@@ -112,7 +112,12 @@ static const char *mode_option(void) { return hb_netmgr_joined() ? "joined (tran
 
 static lv_obj_t *s_page;   /* the sheet's networks page, up while the list surface is showing */
 static void page_fill(void);
-static char s_results[24] = "none yet";
+/* A7: the row can now carry three numbers - "%u shown of %u %u%s" - and the device build compiles with
+ * -Werror=format-truncation, which is what caught this at 24 bytes. The format's worst case is 10+7+10+1+10+1 =
+ * 39 characters (three %u at ten digits, one unit letter), so the buffer is 40. The counts are size_t from the
+ * HAL and a scan cannot find ten digits of access points, but a buffer sized to the format states the bound
+ * without capping the number, which would misreport what the page counted. */
+static char s_results[40] = "none yet";
 
 static const uint16_t DWELL_MS[] = { 3000, 6000, 12000 };
 static const uint16_t AUTO_MS[] = { 0, 15000, 60000 };
@@ -665,7 +670,9 @@ static void page_fill(void)
     /* The head word is the app's state, the same word the options page carries: a scan can be running while this list is
      * up, and a list with no word on it was the one gap the five hand-drawn pages all had. */
     hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", state_word(), df);
-    char sect[40];
+    /* A7: "%s - %u OF %u" is 15+3+10+4+10 = 42 characters at the format's worst case ("STRONGEST FIRST", two
+     * %u at ten digits), so the header is 48 and the device build has no truncation to report. */
+    char sect[48];
     /* A7: the header counts the rows it heads, and when the scan found more than the table holds the header says both -
      * "24 OF 30 NETWORKS" - because a list of 24 that calls itself 24 networks is the page reporting its own table as
      * the world. */
