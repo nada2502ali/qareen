@@ -41,11 +41,11 @@ Registration and lifecycle for all 16: `src/core/hb_app.c` : `hb_app_register()`
 `hb_app_launch()`, `hb_app_arm()`, `hb_app_stop()`, `hb_app_tick()`.
 Availability filtering per board: `src/core/hb_caps.c` : `hb_caps_app_available()`.
 
-## 2. Capability register (30 entries)
+## 2. Capability register
 
 The register stores three axes per claim, never a verdict: evidence (NONE |
 SIMULATED | ON HARDWARE), confirmation (NONE | READ BACK) and decision (BUILT |
-GATED | REFUSED). `hb_claim_state()` derives the one word a badge may show, and
+STUB | GATED | REFUSED | ABSENT). `hb_claim_state()` derives the one word a badge may show, and
 static assertions in `hb_claims.h` refuse to compile hardware evidence with no
 named test and board, a read-back with nothing observed, and a refused class
 carrying evidence. No board has run this firmware, so every implemented claim
@@ -56,7 +56,7 @@ made, and why the decision is what it is. The needs sentence is held to the code
 behind the row - it may only name an input that path actually reads.
 
 <!-- claim-counts:start -->
-32 claims in the register: 23 unproven, 0 unverified, 0 refused, 0 proven. `docs/CLAIMS.md` is the table.
+32 claims in the register: 23 unproven, 0 unverified, 0 refused, 9 absent, 0 proven. `docs/CLAIMS.md` is the table.
 <!-- claim-counts:end -->
 
 The table itself is `docs/CLAIMS.md`, generated from the register by

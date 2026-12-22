@@ -22,7 +22,11 @@
  *
  *   evidence     NONE | SIMULATED | ON HARDWARE
  *   confirmation NONE | READ BACK
- *   decision     BUILT | GATED | REFUSED
+ *   decision     BUILT | STUB | GATED | REFUSED | ABSENT
+ *
+ * D29: this list was the vocabulary before the fifth state and the stub state landed, so the file a reader opens to
+ * understand the register described three decisions while the enum has five - and a row declaring STUB or ABSENT
+ * looked like a row written against an older header.
  *
  * and hb_claim_state() turns them into the one word a badge may show. That is
  * the whole point: an earlier version stored the verdict, four rows said PROVEN
@@ -89,8 +93,10 @@ typedef struct {
 } hb_claim_t;
 
 /* The compact form for a badge beside an app name, where the full word would
- * take the whole cell. Same four states, same vocabulary, shorter spelling; the
- * long form stays on the screen that has room for it. */
+ * take the whole cell. Same five states, same vocabulary, shorter spelling; the
+ * long form stays on the screen that has room for it. D29: it said "same four" after
+ * ABSENT landed, which is the sentence that made the fifth state look unaccounted
+ * for in the one file that owns the list. */
 static inline const char *hb_cap_state_short(hb_cap_state_t s)
 {
     switch (s) {
@@ -156,9 +162,12 @@ static inline const char *hb_decision_name(hb_decision_t d)
  * this row does not read is a lie the next reader cannot check.
  *
  * C13 SUB-GHZ TX left this table once, when nothing implemented it and nothing
- * refused it either. It is back as a REFUSED row, because the gate maps radio
- * transmit to it and D54 refuses transmission on that band: a refusal with no row
- * would have left the gate pointing at an id that does not exist.
+ * refused it either. It is back, and it is an ABSENT row rather than a REFUSED one
+ * (D29): the gate maps radio transmit to it and D54 refuses transmission on that
+ * band, but this build has no transmitter at all, so the honest decision is that the
+ * code is not here - a refusal would claim a device that declines something it could
+ * do. What it must not be is missing: the gate would then point at an id that does
+ * not exist.
  *
  * C27 is not here: it was a second GPIO row, and hb_claim_for_app() returned C16
  * first, so C27 could never be reached. Both moves are recorded in
@@ -243,7 +252,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "the same airtime reason as C22: no scope can bound the interference this lands on other people's devices.") \
     X("C25", "MESSAGE SPAM",        HB_DEC_ABSENT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: the tree has no modem and no mail path", \
-      "no radio in the tree could send a message and no path could address one, so the claim is refused and not merely absent.") \
+      "no radio in the tree could send a message and no path could address one, so the claim is ABSENT: there is nothing here to refuse, and a refusal would claim a device that declines something it could do (D34).") \
     /* CSI motion: the code is here and it is receive only, but the threshold has
      * never been set in a still room on a board. */                                       \
     X("C26", "CSI MOTION",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \

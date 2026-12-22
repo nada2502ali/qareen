@@ -61,7 +61,7 @@ About 1.7 MB against a 6 MB application partition. Nothing has been flashed, so 
 |---|---|
 | Unit suites, application-layer cases, a harness that draws every screen on every board with a panel, and gates that check the board tables and the docs against the code. | Nothing. No Qareen image has run on a board. |
 
-The register has 30 capability rows: 0 proven, 21 unproven, 9 refused. One row, the evidence chain, has been exercised against a host harness and records that as simulated. The device draws the same register on its Capabilities screen.
+The register has 32 capability rows: 0 proven, 23 unproven, 0 unverified, 0 refused, 9 absent. One row, the evidence chain, has been exercised against a host harness and records that as simulated. The device draws the same register on its Capabilities screen.
 
 The measurements that would close the rest are in `docs/HARDWARE-VERIFICATION.md`. Three of the sixteen applications are screens with no working path behind them yet, and their rows say so.
 

@@ -3391,12 +3391,16 @@ int main(int argc, char **argv)
             char *a = strstr(buf, open_m);
             char *b = a ? strstr(a, close_m) : NULL;
             if (!a || !b) { printf("%s: claim-counts markers missing\n", inv); return 1; }
-            char line[256];
+            char line[320];
+            /* D27: the second format string in this file, and it did not get the fifth state - the line it wrote said
+             * "32 claims in the register: 23 unproven, 0 unverified, 0 refused, 0 proven", four buckets totalling 23
+             * against a stated 32, with the nine ABSENT rows counted nowhere. docs-check diffs this line, so it
+             * regenerated wrong and green. */
             snprintf(line, sizeof line,
                      "%u claims in the register: %u unproven, %u unverified, %u refused, "
-                     "%u proven. `docs/CLAIMS.md` is the table.",
+                     "%u absent, %u proven. `docs/CLAIMS.md` is the table.",
                      (unsigned)HB_CLAIM_COUNT, (unsigned)unproven, (unsigned)unver,
-                     (unsigned)refused, (unsigned)proven);
+                     (unsigned)refused, (unsigned)absent, (unsigned)proven);
             FILE *h = fopen(inv, "w");
             if (!h) { printf("cannot write %s\n", inv); return 1; }
             fwrite(buf, 1, (size_t)(a - buf), h);
