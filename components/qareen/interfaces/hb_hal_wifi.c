@@ -176,7 +176,15 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
     wifi_ap_record_t *recs = calloc(n, sizeof(wifi_ap_record_t));
     if (!recs) return HB_ERR_NOMEM;
     uint16_t got = n;
-    if (esp_wifi_scan_get_ap_records(&got, recs) != ESP_OK) { free(recs); return HB_ERR; }
+    if (esp_wifi_scan_get_ap_records(&got, recs) != ESP_OK) {
+        /* A22: a read that failed leaves nothing to show. The cache is cleared before the code goes back, because the
+         * caller that ignores the code is exactly the one that would draw the previous scan - the numbers would be
+         * right and the list would be a lie, and the page would say the radio saw something it did not. */
+        free(recs);
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { s_naps = 0; xSemaphoreGive(s_lock); }
+        if (count) *count = 0;
+        return HB_ERR;
+    }
 
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(100)) == pdTRUE) {
         for (uint16_t i = 0; i < got; i++) {
