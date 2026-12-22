@@ -175,6 +175,49 @@ int main(void)
                 if (out[k].rule == HB_RULE_DEAUTH && out[k].sev == HB_SEV_WATCH) watches++;
         }
         CHECK(watches == 1, "R1 decay: a small burst after the quiet is a fresh WATCH, not a suppressed one");
+
+        /* A6: the second flood after a trickle, which is the case the level alone cannot answer. The held severity is
+         * what keeps the page from going quiet during an attack - it is refreshed by every frame that counts, and R1's
+         * case above holds that - but a level has no edge, so the old rule saw sev <= b->sev on a second flood and
+         * produced nothing at all. This is the edge's case: a flood, then one deauth every 9 s for a minute (two
+         * frames in any window, under WATCH, so the severity holds and nothing fires), then a second flood.
+         *
+         * What this gives up, said here so the next reader does not read the fix as more than it is: a second slow
+         * trickle on a BSSID whose severity never fell produces no new finding, only the held severity. A level that
+         * never fell has no edge, and inventing one would mean a finding per window for a sustained attack. */
+        {
+            const uint8_t z[6] = { 0x10, 0x10, 0x10, 0x10, 0x10, 1 };   /* the BSSID frame() builds */
+            hb_detect_reset();
+            int fired_first = 0;
+            uint32_t t = 500000u;
+            for (int i = 0; i < 20; i++) {
+                frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, t + (uint32_t)i * 100u);
+                f.reason = 7;
+                n = hb_detect_feed(&f, out, 8);
+                fired_first += (int)n;
+            }
+            CHECK(fired_first > 0, "A6: the first flood is a finding");
+            int fired_trickle = 0;
+            for (int i = 0; i < 7; i++) {
+                t = 502000u + (uint32_t)i * 9000u;
+                frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, t);
+                f.reason = 7;
+                n = hb_detect_feed(&f, out, 8);
+                fired_trickle += (int)n;
+            }
+            CHECK(fired_trickle == 0, "A6: a trickle under the threshold is not a finding of its own");
+            CHECK(hb_detect_deauth_sev(z, t) == HB_SEV_ALERT,
+                  "A6: and it holds the severity, so the page is not quiet during an attack");
+            int fired_second = 0;
+            for (int i = 0; i < 20; i++) {
+                frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6,
+                      t + 2000u + (uint32_t)i * 100u);
+                f.reason = 7;
+                n = hb_detect_feed(&f, out, 8);
+                fired_second += (int)n;
+            }
+            CHECK(fired_second > 0, "A6: a second flood after the trickle is a second finding");
+        }
     }
 
     // Window expiry: the burst ages out, a single frame later must not fire.

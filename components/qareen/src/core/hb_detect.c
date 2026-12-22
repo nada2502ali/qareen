@@ -51,15 +51,20 @@ typedef struct {
 
 typedef struct {
     uint8_t bssid[6];
-    /* Two timestamps, two meanings, and the merge is where they had to be separated. `ts` is when this BSSID last
-     * raised its counter - the moment the severity was last earned - and the decay measures the quiet since then, so a
-     * network whose frames keep arriving keeps its severity and only a real silence lets it fall. `last_seen_ms` is when
-     * a deauth frame from it last arrived, which is what the eviction order asks: which slot is the least recently used.
-     * Before this, one field served both, and the branch refreshed it on every frame, which made the decay measure the
-     * gap between consecutive frames and never fire. */
-    uint32_t ts;            /* when the counter was last set: the decay measures from here */
+    /* Two questions live in this struct and they are not the same question, which is how the deauth rule got this
+     * wrong twice in opposite directions. See rule_deauth's header for the pair.
+     *
+     * `ts` answers "is something happening right now": it is the last frame that counted, and the decay measures the
+     * quiet since it, so a network whose frames keep arriving holds its severity and only a real silence lets it fall.
+     * Refreshing it on every counting frame is what makes a live attack stay on the page.
+     *
+     * `edge_armed` answers "did something just start": it is set while the short window is below the WATCH threshold,
+     * and a finding fires when the window crosses the line with it set. That is what makes a second flood a second
+     * finding - the held severity alone can only fire once, because a level does not have an edge. */
+    uint32_t ts;            /* the last frame that counted: the decay measures the quiet since here */
     uint32_t last_seen_ms;  /* when a deauth frame last arrived: the eviction order reads this */
     uint32_t n;
+    uint8_t edge_armed;     /* the short window is below WATCH: the next crossing is a new finding */
     uint8_t top[3];
     uint16_t topn[3];
     hb_sev_t sev;
@@ -358,7 +363,7 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
         b = &s_dbss[oldest];
         memset(b, 0, sizeof(*b));
     }
-    if (b->n == 0) { memset(b, 0, sizeof(*b)); memcpy(b->bssid, f->bssid, 6); }
+    if (b->n == 0) { memset(b, 0, sizeof(*b)); memcpy(b->bssid, f->bssid, 6); b->edge_armed = 1; }
     b->last_seen_ms = now;
 
     // Count the window and the reason codes from the ring, so an expired burst
@@ -381,8 +386,27 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
     if (b->ts != 0 && (uint32_t)(now - b->ts) >= DEAUTH_DECAY_QUIET_MS)
         b->sev = deauth_decay(b->sev, (uint32_t)(now - b->ts));
     hb_sev_t sev = n >= N_DEAUTH_ALERT ? HB_SEV_ALERT : (n >= N_DEAUTH_WATCH ? HB_SEV_WATCH : HB_SEV_NONE);
-    if (sev <= b->sev) { b->n = n; b->ts = now; return 0; }   // fire on the way up only
+    /* A6: two questions, two answers, and a level cannot answer the second one.
+     *
+     * "Is something happening to this network right now?" - liveness. The held severity answers it: it rises with the
+     * window, it is refreshed by every frame that counts, and it falls only after real quiet. A page that goes quiet
+     * during an attack is the worst thing this rule can do, so this half is deliberately a level and stays one.
+     *
+     * "Did something just start?" - a finding. This needs an edge, not a level: a level fires once per boot, which is
+     * how a second flood on a BSSID whose severity never fell produced nothing at all. The short window is armed while
+     * it is below WATCH and disarmed by the finding it causes, so a crossing from below is a finding and a sustained
+     * flood is one finding rather than one every window.
+     *
+     * The slow start is covered by the other half: a trickle that accumulates to WATCH raises the severity, and that
+     * rise is a finding too. What neither half covers, and it is a real limit: a second slow trickle on a BSSID whose
+     * severity never fell produces no new finding, only the held severity - a level that never fell has no edge. */
+    const bool over = n >= N_DEAUTH_WATCH;
+    const bool rose = sev > b->sev;
+    const bool edge = over && b->edge_armed;
+    if (!over) b->edge_armed = 1;             /* back under the line: the next crossing is a new event */
+    if (!rose && !edge) { b->n = n; b->ts = now; return 0; }
 
+    b->edge_armed = 0;                        /* one finding per crossing */
     b->sev = sev; b->n = n; b->ts = now;
     hb_finding_t *o = &out[0];
     memset(o, 0, sizeof(*o));
