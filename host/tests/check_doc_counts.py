@@ -34,6 +34,18 @@ if not os.path.isdir(DOCS):
     sys.exit(2)
 
 COUNT = re.compile(r"\b\d+\s+(?:host\s+)?checks\b")
+
+# D28: the README states the register's five counts, and nothing read them - so the sentence said "30 capability rows:
+# 0 proven, 21 unproven, 9 refused" one commit after the register had 32, 23, 0, 0 and 9. A number nobody checks is a
+# number that rots, and this one had rotted twice. The README's five must equal the generated table's five, and the
+# parts must equal the total on both sides: the table is generated from the register by the render, so it is the
+# register's own arithmetic, and the README is the copy that has to agree with it.
+README = os.path.join(ROOT, "README.md")
+CLAIMS = os.path.join(DOCS, "CLAIMS.md")
+README_COUNTS = re.compile(r"register has (\d+) capability rows: (\d+) proven, (\d+) unproven, "
+                           r"(\d+) unverified, (\d+) refused, (\d+) absent")
+CLAIMS_COUNTS = re.compile(r"^(\d+) claims: (\d+) proven, (\d+) unproven, (\d+) unverified, "
+                           r"(\d+) refused, (\d+) absent", re.M)
 bad, scanned = [], 0
 for dirpath, dirnames, filenames in os.walk(DOCS):
     dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -49,10 +61,44 @@ for dirpath, dirnames, filenames in os.walk(DOCS):
 if scanned == 0:
     print("check_doc_counts: no documents scanned - nothing was measured")
     sys.exit(1)
+
+# The register's counts, README against the generated table.
+register = []
+try:
+    readme_text = open(README, encoding="utf-8", errors="replace").read()
+    claims_text = open(CLAIMS, encoding="utf-8", errors="replace").read()
+except OSError as e:
+    print("check_doc_counts: cannot read the register's counts: %s" % e)
+    sys.exit(1)
+rm = README_COUNTS.search(readme_text)
+cm = CLAIMS_COUNTS.search(claims_text)
+if rm is None:
+    print("check_doc_counts: README.md no longer carries the register's counts in the shape this check reads "
+          "('The register has N capability rows: ...'). A sentence this check cannot find is a sentence nothing "
+          "holds to the register.")
+    sys.exit(1)
+if cm is None:
+    print("check_doc_counts: docs/CLAIMS.md has no counts line - the generated table is the register's arithmetic, "
+          "and without it there is nothing for the README to agree with")
+    sys.exit(1)
+readme_nums = tuple(int(x) for x in rm.groups())
+claims_nums = tuple(int(x) for x in cm.groups())
+if readme_nums != claims_nums:
+    register.append("README.md says %d capability rows (%d proven, %d unproven, %d unverified, %d refused, %d absent) "
+                    "and docs/CLAIMS.md says %d claims (%d proven, %d unproven, %d unverified, %d refused, %d absent)"
+                    % (readme_nums + claims_nums))
+for label, nums in (("README.md", readme_nums), ("docs/CLAIMS.md", claims_nums)):
+    if sum(nums[1:]) != nums[0]:
+        register.append("%s's five parts add to %d and it states %d" % (label, sum(nums[1:]), nums[0]))
+if register:
+    for r in register:
+        print("check_doc_counts: " + r)
+    sys.exit(1)
 for b in bad:
     print("check_doc_counts: a document quotes a suite's count: " + b)
 if bad:
     print("check_doc_counts: %d quoted count(s) in %d document(s) - the runner prints the number, and a page that "
           "copies it rots (Q312 closed)" % (len(bad), scanned))
     sys.exit(1)
-print("check_doc_counts: %d document(s), none quotes a suite's count" % scanned)
+print("check_doc_counts: %d document(s), none quotes a suite's count; the README's register counts equal the "
+      "generated table's (%d rows, parts adding to the total)" % (scanned, readme_nums[0]))
