@@ -37,6 +37,17 @@ fi
 
 last=$(ls -t "${files[@]}" | head -1)
 
+# Which command actually failed, which is not the newest log. A step runs several targets (each.sh runs five) and does
+# not stop at the first failure, so on the run at 4f588e31 the newest log was applayer's - exit 0, 11 cases green - and
+# the summary described that step while the gate set, six lines earlier in the list, was the one that failed. The
+# failing log is the one whose recorded exit code is not zero; the newest log is only the fallback for a step that
+# records no codes at all.
+for f in $(ls -tr "${files[@]}"); do
+  n=${f#"$log_dir"/ci-}; n=${n%.log}
+  r=$(cat "$log_dir/ci-$n.rc" 2>/dev/null || echo "")
+  if [ -n "$r" ] && [ "$r" != "0" ]; then last=$f; break; fi
+done
+
 # The line that describes the whole step, found before anything else and emitted first.
 #
 # This step runs several commands (each.sh runs five targets), each writing its own log, and the summary used to be
@@ -49,14 +60,14 @@ gate_line=""
 gate_src=""
 for f in $(ls -tr "${files[@]}"); do
   hit=$(grep -E "$GATE_LINE_RE" "$f" | tail -1)
-  if [ -n "$hit" ]; then gate_line=$hit; gate_src=${f#/tmp/ci-}; gate_src=${gate_src%.log}; fi
+  if [ -n "$hit" ]; then gate_line=$hit; gate_src=${f#"$log_dir"/ci-}; gate_src=${gate_src%.log}; fi
 done
 if [ -n "$gate_line" ]; then
   echo "::error::what the gate set measured, from the $gate_src step's own output: $(printf '%s' "$gate_line" | sed -e 's/%/%25/g' -e 's/\r//g')"
 else
   echo "::error::no gate summary line (\"FAILED: gates: ... READ x of y ...\") appears in any wrapped command's output at all: this run did not reach the line that states what the set read"
 fi
-name=${last#/tmp/ci-}; name=${name%.log}
+name=${last#"$log_dir"/ci-}; name=${name%.log}
 rc=$(cat "$log_dir/ci-$name.rc" 2>/dev/null || echo "not recorded")
 cmd=$(head -1 "$last")
 total=$(wc -l < "$last")
@@ -76,9 +87,16 @@ if [ -n "$marker" ]; then
   # Forty after the marker, not five: a suite's failure is a block of lines - four FAILs and then whatever the suite
   # chose to print about them - and a five-line window ends before the part that explains it (Q820).
   from=$((marker - 30)); [ "$from" -lt 1 ] && from=1
-  to=$((marker + 40))
+  to=$((marker + 40)); [ "$to" -gt "$total" ] && to=$total
+  # A window that runs past the end of a short log said "lines 1-42 of 6 ... -36 lines after it not shown here", which
+  # is a sentence about a reading that did not happen. Clamped, and the dropped-lines clause only when there are some.
+  dropped=$((total - to)); [ "$dropped" -lt 0 ] && dropped=0
   ctx=$(sed -n "${from},${to}p" "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | join)
-  echo "::error::lines $from-$to of $total, around the first failure marker at line $marker ($((total - to)) lines after it not shown here): $ctx"
+  if [ "$dropped" -gt 0 ]; then
+    echo "::error::lines $from-$to of $total, around the first failure marker at line $marker ($dropped lines after it not shown here): $ctx"
+  else
+    echo "::error::lines $from-$to of $total, around the first failure marker at line $marker, to the end of the log: $ctx"
+  fi
 fi
 
 # 2. The tail, with the count of what it dropped.
@@ -102,7 +120,13 @@ markers=$(grep -cE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference
 if [ "$markers" -eq 0 ]; then
   # "3 shown at most, out of 0" is a sentence that contradicts itself, and a reader spends a round deciding which half
   # to believe. Zero is its own sentence, and it is the one that says the failing command printed no marker at all.
-  echo "::error::(no failure-marker lines in the failing command's $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
+  # A command that printed six lines and no marker is a command a reader can be handed whole. The count alone says
+  # "nothing to see here", which is what this run said about the one command that had failed.
+  if [ "$total" -le 12 ]; then
+    echo "::error::the failing command printed $total line(s) and none is a failure marker, so here are all of them: $(sed -e 's/%/%25/g' -e 's/\r//g' "$last" | join)"
+  else
+    echo "::error::(no failure-marker lines in the failing command's $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
+  fi
 else
   echo "::error::(3 failure-marker lines shown above at most, out of $markers in $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
 fi
