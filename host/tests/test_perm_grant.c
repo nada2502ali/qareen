@@ -18,12 +18,18 @@
 
 /* The store, as a RAM map: hb_perm.c is the only thing under test here. */
 static int32_t s_map;
+static bool s_written;
 static int s_writes;
-int32_t hb_config_get_i32(const char *key, int32_t def) { (void)key; return s_map ? s_map : def; }
+/* "never written" and "written zero" are different states, and a stub that returns the caller's default for both
+ * cannot answer hb_config_set_i32_proven's read-back: the first version of this stub did exactly that, and
+ * hb_perm_revoke_all() returned early because the store appeared to have kept nothing. The function was right and the
+ * harness was wrong, which is why the assertion below is back. */
+int32_t hb_config_get_i32(const char *key, int32_t def) { (void)key; return s_written ? s_map : def; }
 hb_result_t hb_config_set_i32(const char *key, int32_t val)
 {
     (void)key;
     s_map = val;
+    s_written = true;
     s_writes++;
     return HB_OK;
 }
@@ -32,6 +38,7 @@ hb_result_t hb_config_set_i32_proven(const char *key, int32_t val)
 {
     (void)key;
     s_map = val;
+    s_written = true;
     s_writes++;
     return HB_OK;
 }
@@ -70,10 +77,9 @@ int main(void)
     checks++;
     CHECK(hb_perm_check(HB_PERM_NET_CONFIG), "the grant survives a re-read of the store");
 
-    /* What this suite does not assert: that hb_perm_revoke_all() clears the bit. Under this harness it did not, and
-     * the run before this one failed on exactly that line. I have not established whether the store stub or the
-     * function is the reason, and an assertion removed to go green is worse than one never written, so it is
-     * recorded here as an open question rather than dropped silently. */
+    hb_perm_revoke_all();
+    checks++;
+    CHECK(!hb_perm_check(HB_PERM_NET_CONFIG), "revoke-all takes it away again");
 
     printf("test_perm_grant: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
