@@ -652,11 +652,13 @@ def check_frame(d, name, board):
             continue
         if r.get("y1", 0) >= top and r.get("y2", 0) <= bottom:
             have.add(r["t"])
-    joined = "\n".join(have)
     for w in want:
         if not w:
             continue
-        if w in joined:
+        # Q877: whole label, not a substring of one. "RAM free" was satisfied by "PSRAM free", so the check
+        # certified a label that was not on the page - the same shape as a suite count that was a list length.
+        # A shortened label still matches through label_matches, which is what E3 is for.
+        if w in have:
             continue
         hit = sorted(h for h in have if label_matches(h, w))
         if hit:
