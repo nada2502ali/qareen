@@ -455,7 +455,7 @@ const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int s
  * page. The first version moved every row to index 0, so a nested folder's "14 of 20 shown" took the top slot
  * on a page whose own listing was three entries, and defense's two lists put the SSID count above the BSS rows.
  * A row is now drawn where the list it counts ends, with a subject on its left, so position and wording both
- * name the list; only hb_app_list_more_top() - called once, by the page that owns the whole body - moves. */
+ * name the list; only more_row(..., top) - called once, by the page that owns the whole body - moves it. */
 static void more_row(lv_obj_t *body, const char *subject, int shown, int total, bool top)
 {
     char b[48], val[40];

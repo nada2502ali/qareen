@@ -102,9 +102,9 @@ static hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
     return HB_ERR_NO_HW;
 }
 
-/* Q464 is the row this waits on: "C15 claims an IR transmit the app cannot reach". Nothing draws an IR page, so this
- * function has no caller and C15 stays STUB; the row is what turns it into a capability rather than the function being
- * kept in the hope that something finds it. */
+/* Q464 is the row this waits on: "C15 claims an IR transmit the app cannot reach". app_ir.c draws an IR page and the
+ * page does not transmit - its own summary says so - so this function has no caller and C15 stays STUB. The row is what
+ * turns it into a capability; the function is not kept in the hope that something finds it. */
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd)
 {
     const hb_ir_target_t target = { .addr = addr, .cmd = cmd, .repeats = 1 };

@@ -20,9 +20,11 @@ int hb_app_rows_max(void);
 int hb_app_rows_drawn(void);
 int hb_app_rows_total(void);
 bool hb_app_rows_paragraph(void);
-/* Q306: a page's rows are one shape. hb_app_rows_fit() is asked once, with every pair the page will draw (left,
- * right, left, right, ...), and stacks them all if any pair would not fit side by side. hb_app_rows_shape(-1)
- * hands the decision back to each row. */
+/* Q306: a page's rows are one shape, and the shape is decided per row today: row_would_stack() measures a row's two
+ * labels and stacks them when they would not sit side by side, so a long pair wraps rather than clipping. The
+ * page-level override the rows ask first (s_rows_stacked in hb_apps_ui.c) is reset to "each row decides" on every page
+ * and nothing in the tree sets it, so a page cannot ask for one shape yet - which is what Q306 was about. Said here
+ * rather than implied: the comment this replaces named hb_app_rows_fit(), a function that has never existed. */
 int hb_app_label_overflow(void);
 void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);

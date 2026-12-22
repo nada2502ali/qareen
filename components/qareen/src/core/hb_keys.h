@@ -9,7 +9,7 @@
 // the host build (HB_HOST_BUILD); the shipped firmware carries no key at all.
 //
 // What that means today: on a device, hb_crypto_keys() returns nothing,
-// hb_crypto_key() finds no key, and hb_crypto_verify_msg() and
+// hb_crypto_keys() finds no key, and hb_crypto_verify_msg() and
 // hb_evidence_head_verify() return HB_ERR_MANIFEST_KEY. Every caller already treats
 // that as a refusal, so an unprovisioned device fails closed instead of trusting a
 // key the world can read.
