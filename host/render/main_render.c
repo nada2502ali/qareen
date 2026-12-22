@@ -4333,6 +4333,22 @@ int main(int argc, char **argv)
     // leave the module's busy flag set for the rest of the boot, so the page that came back said SCANNING with nothing
     // running. The flag is set the way a running scan sets it, back leaves the app the way the person does, and the
     // word printed is the one the page would draw.
+    // "csiwedge": A15's state, driven through the app's own lifecycle. CSI holds the radio and the capture bit; a stop
+    // the interface refuses must leave both held and the page saying it is running, because both are still true.
+    if (argc > 1 && !strcmp(argv[1], "csiwedge")) {
+        extern bool hb_app_csi_test_running(void);
+        hb_ui_show_home();
+        settle(200);
+        hb_ui_open_app("csi");
+        settle(200);
+        printf("started=%d\nstarted_owner=%s\n", hb_app_csi_test_running() ? 1 : 0, hb_hal_radio_owner());
+        setenv("HB_CSI_STOP_FAIL", "1", 1);
+        hb_ui_back();
+        settle(200);
+        printf("running=%d\nowner=%s\n", hb_app_csi_test_running() ? 1 : 0, hb_hal_radio_owner());
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "wifiwedge")) {
         extern void hb_app_wifi_test_busy(bool busy);
         extern const char *hb_app_wifi_state_word(void);

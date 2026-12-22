@@ -444,6 +444,9 @@ hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
     (void)cb;
     // No radio on a desktop, but the ownership rules are the device's: the capture
     // arbiter is real, so a second feature asking for capture is refused here too.
+    /* A15: a filter that will not close. The device's esp_wifi wrapper can refuse the stop, and the app's stop path
+     * assumed it never would - it dropped the capture bit and told the page STOPPED regardless. Off unless asked. */
+    if (!on && getenv("HB_CSI_STOP_FAIL") && strcmp(getenv("HB_CSI_STOP_FAIL"), "0") != 0) return HB_ERR;
     return on ? cap_take(owner) : cap_drop(owner);
 }
 uint32_t hb_hal_wifi_csi_count(void) { return 0; }

@@ -5,6 +5,7 @@
 #include "hb_theme.h"
 #include "hb_screens.h"
 #include "hb_ui.h"
+#include "hb_log.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -81,13 +82,30 @@ static void root_deleted_cb(lv_event_t *e)
     s_spark = s_state = s_read = s_base_lab = NULL;
 }
 
-static void stop_csi(void)
+/* A15: the stop path's answer, which used to be dropped. hb_hal_wifi_csi(false) can refuse, and the old code gave the
+ * radio back and told the page STOPPED anyway - so the promiscuous filter kept running, the arbiter believed the radio
+ * was free, and the next app could take it while this one was still reading frames. The Q85 shape, in the stop path.
+ *
+ * A refusal leaves the radio held and the page running, because both of those are still true: the filter is up. The
+ * honest state is "could not stop", which the row word says, and the next start's reclaim is what clears a lease left
+ * by a stop that could not be completed. */
+static hb_result_t stop_csi(void)
 {
-    if (!s_running) return;
-    hb_hal_wifi_csi("csi", false, NULL);
+    if (!s_running) return HB_OK;
+    const hb_result_t r = hb_hal_wifi_csi("csi", false, NULL);
+    if (r != HB_OK) {
+        HB_LOGW("csi", "the interface would not close: %s - the radio stays held", hb_result_name(r));
+        return r;
+    }
     if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "csi");
     s_running = false;
+    return HB_OK;
 }
+
+#ifdef HB_HOST_BUILD
+/* A15: the state the stop path leaves, for a probe that drives the app's own start and stop. */
+bool hb_app_csi_test_running(void) { return s_running; }
+#endif
 
 static void gone_cb(lv_event_t *e)
 {
@@ -233,7 +251,9 @@ static void page_fill(void)
 static void toggle_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_running) stop_csi();
+    /* A15: a stop that was refused leaves the page running, and page_fill draws that state rather than a STOPPED the
+     * filter contradicts. */
+    if (s_running) (void)stop_csi();
     else start_csi();
     page_fill();
 }
@@ -257,7 +277,8 @@ static void stop(void)
 {
     // The page is about to be emptied, so the timer that writes to it goes first.
     if (s_tick) { lv_timer_delete(s_tick); s_tick = NULL; }
-    stop_csi();
+    (void)stop_csi();   /* A15: a refusal keeps the radio held and says so in the log; the reclaim on the next start
+                         * is what clears a lease left by a stop that could not complete. */
 }
 
 static const hb_app_t APP = {
