@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/net/hb_netmgr.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_perm.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_record.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_seal.c ../../components/qareen/src/core/hb_seal_key_names.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_hal.c ../tests/stub_sys_date.c ../tests/stub_sys_delay.c
+// deps: ../../components/qareen/src/net/hb_netmgr.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_perm.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_record.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_seal.c ../../components/qareen/src/core/hb_seal_key_names.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../tests/stub_hal.c ../tests/stub_sys_date.c ../tests/stub_sys_delay.c
 // libs: mbedcrypto
 // defines: -DHB_SEAL_TEST_KEY
 // N1: the bootstrap the product never tested.
@@ -9,8 +9,20 @@
 // permission store stubs it too. This one links the real netmgr, the real radio, the real gate and the real store,
 // and walks the bootstrap in the order a person does: a fresh device is refused for the permission, the grant lands,
 // and the same call gets past the permission to the next thing the chain asks for.
+//
+// N1 continued: the middle of that walk was missing, and the reason is the interesting part. The first version of this
+// suite could not reach the permission at all, because the gate asks for the scope before it asks for the permission -
+// so every check stopped at the scope refusal, and the scope module was stubbed out to make that deterministic. The
+// suite therefore asserted the one thing it had disabled the ability to test.
+//
+// The scope module is linked now. A token covering the AP is minted with the repository's test-only key, offered to
+// the trust store the way the device learns a key, and installed through hb_scope_install_token - the real verifier,
+// the real window, no stub answering yes. With that token and the capability not granted, the AP stops at
+// REFUSED_PERM: the refusal that was invisible. With the grant it starts.
 #include <stdint.h>
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "hb_netmgr.h"
 #include "hb_perm.h"
@@ -24,26 +36,22 @@
 #include "hb_web.h"
 #include "hb_token.h"
 #include "hb_lock.h"
+#include "hb_crypto.h"
+#include "hb_trust.h"
+#include "hb_config.h"
 
 /* stub_hal.c brings the config store; the rest is what the real gate and netmgr call out to, stubbed to the
- * smallest thing that answers: no boot trust state, no clock, no scope, no web surface, and an event bus that
- * keeps nothing. The permission store is NOT stubbed - it is the thing under test. */
+ * smallest thing that answers: no boot trust state, a clock that has synced, no web surface, and an event bus that
+ * keeps nothing. The permission store and the scope are NOT stubbed - they are what the bootstrap walks, and a stub
+ * for either of them is the defect this suite exists to catch. */
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { (void)why; (void)wn; return (hb_boot_state_t)0; }
 const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
-hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
+/* The clock: a wall-window token is refused wherever the window cannot be evaluated, so this suite answers the way a
+ * device that has synced does. The instant itself is stub_hal's fixed hb_time_unix, so the token's window and the
+ * scope's re-check read the same number. */
+hb_clock_t hb_time_clock(void) { return HB_CLOCK_SNTP; }
 const char *hb_sys_time_str(void) { return "--:--"; }
-bool hb_scope_active(void) { return false; }
-bool hb_scope_confirmed(void) { return false; }
-const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
-const char *hb_scope_last_refusal(void) { return "no scope"; }
-uint32_t hb_scope_token_effects(void) { return 0; }
-/* The two questions the gate asks besides the permission: a token that covers the effect (none here - this suite
- * has no scope) and the presence proof the console authority needs (not this path). */
-hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip_be, int64_t now, hb_clock_t clk)
-{
-    (void)t; (void)e; (void)ip_be; (void)now; (void)clk;
-    return HB_TOKEN_ERR_EFFECT;
-}
+/* The presence proof the console authority needs. Not this path: the AP is gated with a scope token. */
 bool hb_lock_presence_proved(uint32_t window_ms) { (void)window_ms; return false; }
 hb_result_t hb_web_start(void) { return HB_OK; }
 void hb_web_stop(void) { }
@@ -63,6 +71,65 @@ hb_result_t hb_hal_wifi_sta_config(const char *s, const char *p, const uint8_t b
 {
     (void)s; (void)p; (void)b;
     return HB_OK;
+}
+
+/* The token, minted here rather than by a helper the device also runs: the format is hb_token.h's, the signature is a
+ * real ECDSA P-256 one over the header, and the key is the repository's test-only manifest key (named test-only in its
+ * own filename and README, and carried by no device build). The offsets are the format's, and hb_token_verify is what
+ * reads them back - if this suite and the format ever disagree, the install is refused and the check says so. */
+#define KEY_ID 3u
+#define FIXTURE_KEY "../tests/fixtures/test-only-manifest-signing.key.pem"
+#define FIXTURE_PUB "../tests/fixtures/test-only-manifest-signing.pub.pem"
+
+static char *slurp(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+    const long n = ftell(f);
+    if (n <= 0 || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return NULL; }
+    char *buf = malloc((size_t)n + 1);
+    if (!buf || fread(buf, 1, (size_t)n, f) != (size_t)n) { free(buf); fclose(f); return NULL; }
+    buf[n] = 0;
+    fclose(f);
+    return buf;
+}
+
+static void put16(uint8_t *b, size_t at, uint16_t v) { b[at] = (uint8_t)(v & 0xff); b[at + 1] = (uint8_t)(v >> 8); }
+static void put32(uint8_t *b, size_t at, uint32_t v) { for (int i = 0; i < 4; i++) b[at + i] = (uint8_t)((v >> (8 * i)) & 0xff); }
+static void put64(uint8_t *b, size_t at, long long v) { for (int i = 0; i < 8; i++) b[at + i] = (uint8_t)(((unsigned long long)v >> (8 * i)) & 0xff); }
+
+/* One token that names the AP and nothing else, so the gate's answer cannot come from a bit that covers more than the
+ * action asked for. Returns its length, or 0 when the signature could not be made. */
+static size_t mint_ap_token(uint8_t *b, const char *priv_pem, size_t *sig_len, int64_t now)
+{
+    memset(b, 0, HB_TOKEN_MAX_LEN);
+    memcpy(b, HB_TOKEN_MAGIC, 4);
+    b[4] = HB_TOKEN_VERSION;
+    b[5] = 0;
+    put16(b, 6, HB_TOKEN_BODY_LEN);
+    put64(b, 8, 4242);
+    snprintf((char *)b + 16, 24, "%s", "operator");
+    snprintf((char *)b + 40, 24, "%s", "lab");
+    snprintf((char *)b + 64, 20, "%s", "192.168.1.0/24");
+    snprintf((char *)b + 84, 16, "%s", "ASM-0001");
+    put32(b, 100, 1u << HB_EFFECT_WIFI_AP);
+    put64(b, 104, (long long)now - 60);
+    put64(b, 112, (long long)now + 600);
+    put32(b, 120, 0);
+    put32(b, 124, KEY_ID);
+    *sig_len = HB_TOKEN_MAX_SIG;
+    if (hb_crypto_sign(b, HB_TOKEN_HDR_LEN, priv_pem, b + HB_TOKEN_HDR_LEN + 2, sig_len) != HB_OK) return 0;
+    put16(b, HB_TOKEN_HDR_LEN, (uint16_t)*sig_len);
+    return HB_TOKEN_HDR_LEN + 2 + *sig_len;
+}
+
+/* The seam hb_trust.c sets: the verifier asks for the key this device holds. */
+static const char *s_pub_pem;
+static const char *test_key_source(uint32_t *key_id)
+{
+    *key_id = KEY_ID;
+    return s_pub_pem;
 }
 
 static int fails;
@@ -106,6 +173,60 @@ int main(void)
     const hb_result_t second = hb_netmgr_ap_start();
     CHECK(second == HB_ERR_PERM && hb_hal_radio_refusal_decision() == HB_GATE_REFUSED_SCOPE,
           "with the bit granted the AP still stops at the scope, and says so rather than naming a permission");
+
+    /* ---- the middle of the bootstrap: a token, then the permission, then the AP ---- */
+
+    /* The capability comes back out of the store first, because the middle step needs it ungranted. This is also the
+     * other half of N1: the store can take a bit back, and the gate reads the store rather than a copy of it. */
+    checks++;
+    CHECK(hb_perm_revoke(bit) == HB_OK && !hb_perm_check(HB_PERM_NET_CONFIG),
+          "the console's revoke reaches the store, and the bit is ungranted again");
+
+    /* The key the token is signed with. The device's verifier asks this source for the key it holds - the same seam
+     * hb_trust.c sets once it has provisioned one - so the signature below is checked against a real public key with
+     * mbedtls doing the arithmetic, and nothing here answers "verified" on its own. Provisioning trust is hb_trust's
+     * own suite; this one needs a device that holds a key, and says so rather than pretending to provision one. */
+    char *priv_pem = slurp(FIXTURE_KEY), *pub_pem = slurp(FIXTURE_PUB);
+    checks++;
+    CHECK(priv_pem && pub_pem, "the test-only signing key is readable");
+    s_pub_pem = pub_pem;
+    hb_crypto_set_key_source(test_key_source);
+    {
+        const hb_pubkey_t *keys[4];
+        checks++;
+        CHECK(pub_pem && hb_crypto_keys(keys, 4) >= 1 && keys[0] && keys[0]->key_id == KEY_ID,
+              "and the verifier is given that key");
+    }
+
+    uint8_t blob[HB_TOKEN_MAX_LEN];
+    size_t siglen = 0;
+    const size_t tok_len = priv_pem ? mint_ap_token(blob, priv_pem, &siglen, hb_time_unix()) : 0;
+    checks++;
+    CHECK(tok_len > HB_TOKEN_HDR_LEN + 2 && siglen > 8, "a token covering the AP was minted and signed");
+    checks++;
+    CHECK(tok_len && hb_scope_install_token(blob, tok_len) == HB_OK && hb_scope_confirmed(),
+          "the device verifies it and the scope is confirmed");
+    checks++;
+    CHECK((hb_scope_token_effects() & (1u << HB_EFFECT_WIFI_AP)) != 0,
+          "and the scope carries the effect the AP asks for");
+
+    /* The refusal that nothing could reach before this: a token that covers the action, and the capability not
+     * granted. It is the middle of the bootstrap, and it is the one the operator's page has to be able to name. */
+    checks++;
+    const hb_result_t with_token = hb_netmgr_ap_start();
+    CHECK(with_token == HB_ERR_PERM && hb_hal_radio_refusal_decision() == HB_GATE_REFUSED_PERM,
+          "with a valid token and no grant the AP is refused for the permission, and the gate says so");
+
+    /* And the grant closes the bootstrap. */
+    checks++;
+    CHECK(hb_perm_grant(bit) == HB_OK, "the grant lands a second time");
+    checks++;
+    const hb_result_t closed = hb_netmgr_ap_start();
+    CHECK(closed == HB_OK && hb_netmgr_ap_running(),
+          "with the token and the grant the AP starts, which is the whole of the bootstrap");
+
+    free(priv_pem);
+    free(pub_pem);
 
     printf("test_bootstrap: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
