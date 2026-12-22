@@ -68,44 +68,98 @@ DEF_ONELINE_RE = re.compile(r"^\s*(?!static\b)([A-Za-z_][A-Za-z0-9_]*(?:\s+[A-Za
                             r"[\s\*]+)([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;{}]*)\)\s*\{")
 
 
-def definitions(path):
-    code = strip_code(path.read_text(errors="replace"))
-    # A signature can span lines. The regex matches one line, so
-    # "void f(int a,\n       int b)\n{" was invisible to this gate - and a gate that only
-    # sees what it can enumerate is the defect it was written to catch. Join the parameter
-    # list before matching, repeatedly, so nested parentheses are handled too.
+def _signatures(code):
+    """Join a signature that spans lines into one line, so a definition is matchable.
+
+    The regex matches one line, so "void f(int a,\n       int b)\n{" was invisible to this
+    gate - and a gate that only sees what it can enumerate is the defect it was written to
+    catch. Join the parameter list before matching, repeatedly, so nested parentheses are
+    handled too.
+    """
     prev = None
     while prev != code:
         prev = code
         code = re.sub(r"\(([^(){};]*)\n([^(){};]*)\)", r"(\1 \2)", code)
-    lines = code.splitlines()
-    depth = 0
-    names = []
-    for idx, line in enumerate(lines):
-        stripped = line.strip()
-        m = DEF_RE.match(line)
-        if depth == 0 and m and m.group(2) not in CONTROL:
-            ret = m.group(1).strip()
-            if ret and not ret.startswith(("#", "//")):
-                # a definition is followed by a line that opens the body, or the brace is on
-                # this line; a declaration ends in ';'
-                nxt = ""
-                for k in range(idx + 1, min(idx + 3, len(lines))):
-                    if lines[k].strip():
-                        nxt = lines[k].strip()
-                        break
-                if nxt.startswith("{") or stripped.endswith("{"):
-                    names.append(m.group(2))
-        if depth == 0 and not m:
-            one = DEF_ONELINE_RE.match(line)
-            if one and one.group(2) not in CONTROL:
-                ret = one.group(1).strip()
+    return code
+
+
+def spans_in(code):
+    """(name, body start, body end) for every definition, in source order, over stripped code.
+
+    Q437's pass-through rule needs to know which function a call sits inside, and a second
+    finder written beside this one is the two-places defect the register keeps finding: the
+    day the two disagree, one of them is wrong and nothing says which. So the brace walk
+    answers both questions - the name list is this list's names - and a call is inside a
+    definition when its offset falls between the body's braces.
+    """
+    found, depth, off, pending, body = [], 0, 0, None, None
+    for line in code.splitlines(keepends=True):
+        if depth == 0:
+            m = DEF_RE.match(line)
+            if m and m.group(2) not in CONTROL:
+                ret = m.group(1).strip()
                 if ret and not ret.startswith(("#", "//")):
-                    names.append(one.group(2))
-        depth += line.count("{") - line.count("}")
-        if depth < 0:
-            depth = 0
-    return names
+                    # the body opens on this line or within the next two non-empty ones, which is
+                    # as far as the original line-pair check looked; a declaration ends in ';'
+                    pending = m.group(2)
+            elif not m:
+                one = DEF_ONELINE_RE.match(line)
+                if one and one.group(2) not in CONTROL:
+                    ret = one.group(1).strip()
+                    if ret and not ret.startswith(("#", "//")):
+                        pending = one.group(2)
+        for i, ch in enumerate(line):
+            if ch == "{":
+                if depth == 0 and pending:
+                    body, name = off + i, pending
+                    pending = None
+                depth += 1
+            elif ch == "}":
+                depth = max(0, depth - 1)
+                if depth == 0 and body is not None:
+                    found.append((name, body, off + i + 1))
+                    body = None
+        off += len(line)
+    return found
+
+
+def spans(path):
+    return spans_in(_signatures(strip_code(path.read_text(errors="replace"))))
+
+
+def definitions(path):
+    return [name for name, _start, _end in spans(path)]
+
+
+def enclosing(span_list, off):
+    for name, start, end in span_list:
+        if start <= off < end:
+            return name
+    return None
+
+
+def arguments(code, open_paren):
+    """The arguments of the call whose '(' is at open_paren, split at top-level commas.
+
+    String literals are already gone (strip_code), so the owner argument reads as empty; that
+    is what the Q437 rule below relies on. Returns None when the parentheses do not close.
+    """
+    depth, i, n = 0, open_paren, len(code)
+    parts, start = [], open_paren + 1
+    while i < n:
+        c = code[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                parts.append(code[start:i])
+                return parts
+        elif c == "," and depth == 1:
+            parts.append(code[start:i])
+            start = i + 1
+        i += 1
+    return None
 
 
 def exempt():
@@ -191,29 +245,76 @@ def main():
     # in the text this matches. That is why the first group is [^,]* rather than [^,]+.
     CALL = re.compile(r"hb_hal_radio_acquire\s*\(\s*[^,]*,\s*[^,]+,\s*([A-Za-z_0-9]+)")
     NAMED = ["app_ble.c", "app_nfc.c", "app_wifi.c", "app_defense.c", "app_csi.c"]
-    unnamed, acquirers = [], set()
+    # Q437, one level down: the arbiter's own Wi-Fi entry point forwards the effect its caller named, because
+    # it serves two of them - a join and an access point - and a literal chosen inside the wrapper would have
+    # to be wrong for one, so the record would say "access point" for a join. That is the defect Q437 exists
+    # for, so the wrapper may forward, on two conditions: it is named here with its reason, and every caller of
+    # it names the literal. Two directions, the shape NAMED has: a variable passed to a wrapper that is not in
+    # this table fails, and an entry that no longer forwards a parameter is a stale line and fails too.
+    # The number is the effect's position in the wrapper's signature, counting from one, so the rule reads the
+    # argument the wrapper actually forwards rather than one that happens to sit in the same place.
+    PASS_THROUGH = {
+        "hb_hal_radio_wifi_mode": (2, "serves a join (HB_EFFECT_WIFI_JOIN) and an access point "
+                                     "(HB_EFFECT_WIFI_AP), so it forwards the caller's effect; a literal here "
+                                     "would be wrong for one of them"),
+    }
+    unnamed, acquirers, acquire_calls, forwarding = [], set(), 0, set()
     for src, t in texts.items():
-        for m in CALL.finditer(t):
+        code = _signatures(t)
+        sp = spans_in(code)
+        for m in CALL.finditer(code):
             if m.group(1) == "hb_effect_t":   # the definition in hb_radio.c, not a call
                 continue
+            acquire_calls += 1
             acquirers.add(src.name)
-            if not m.group(1).startswith("HB_EFFECT_"):
-                unnamed.append((src.relative_to(ROOT), m.group(1)))
+            if m.group(1).startswith("HB_EFFECT_"):
+                continue
+            holder = enclosing(sp, m.start())
+            if holder in PASS_THROUGH:
+                forwarding.add(holder)
+                continue
+            unnamed.append((src.relative_to(ROOT), m.group(1), holder))
     missing = [n for n in NAMED if n not in acquirers]
-    if unnamed or missing:
-        for rel, arg in unnamed:
-            print("check_callers: %s takes the radio for %s, which names no effect" % (rel, arg))
+    # The other half: the wrapper's own callers must name the literal, or the effect is unnamed one level up
+    # and this rule has only moved the silence.
+    forward_calls = []
+    for wrapper, (pos, _why) in PASS_THROUGH.items():
+        pat = re.compile(r"\b%s\s*\(" % re.escape(wrapper))
+        for src, t in texts.items():
+            code = _signatures(t)
+            for m in pat.finditer(code):
+                args = arguments(code, code.index("(", m.end() - 1))
+                if args is None or len(args) < pos:
+                    continue
+                arg = args[pos - 1].strip()
+                if re.search(r"\bhb_effect_t\b", arg):   # the definition, not a call
+                    continue
+                if not re.match(r"HB_EFFECT_[A-Z0-9_]+$", arg):
+                    forward_calls.append((src.relative_to(ROOT), wrapper, arg))
+    stale = [w for w in PASS_THROUGH if w not in forwarding]
+    if unnamed or missing or forward_calls or stale:
+        for rel, arg, holder in unnamed:
+            print("check_callers: %s takes the radio for %s, which names no effect%s"
+                  % (rel, arg, "" if holder is None else
+                     " (inside %s, which is not in PASS_THROUGH)" % holder))
+        for rel, wrapper, arg in forward_calls:
+            print("check_callers: %s calls %s with %s, which names no effect - a wrapper may forward the "
+                  "effect it was given only if its callers name the literal" % (rel, wrapper, arg))
         for n in missing:
             print("check_callers: %s no longer takes the radio - if it stopped, remove it from NAMED; "
                   "if it moved, the gate went with it" % n)
+        for w in stale:
+            print("check_callers: %s is in PASS_THROUGH and no longer forwards an effect - if it names its "
+                  "own, remove the entry; if it stopped taking the radio, the wrapper went with it" % w)
         print("check_callers: the acquisition gate is named by the five sites, not by a count")
         return 1
 
     if now_called or fresh:
         return 1
 
-    print("check_callers: %d non-static definitions, %d on the baseline, none new"
-          % (total, len(orphan)))
+    print("check_callers: %d non-static definitions, %d on the baseline, none new; %d acquire sites name an "
+          "effect, %d wrapper forwards one its callers named"
+          % (total, len(orphan), acquire_calls, len(forwarding)))
     return 0
 
 

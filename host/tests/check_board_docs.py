@@ -108,9 +108,17 @@ def main():
         # yet" - and the last is only an answer when it says why. A bare "no" beside a build row is the D19 defect
         # (the image existed and the page said it did not); "not yet: the row landed today and no dispatch has run
         # since" is a fact a person can check, and refusing it would push the page towards a vaguer word.
+        # D32: this read the answer by the shape of its first word, so "none", "no-image" and "n/a" all passed as
+        # answers for a board with an image - and "no-image" is the plausible house style, which makes it the one a
+        # person writes. The answer is read against a stated vocabulary now: three words, and the third one owes a
+        # reason. A fourth word is a page nothing holds to anything, so it fails here rather than reading as fine.
         plain = re.sub(r"[*_`]", "", cell).strip().lower()
-        answer = plain.split(":")[0].strip()
-        if answer == "no" or answer.startswith("no "):
+        answer = re.split(r"[,:]", plain)[0].strip()
+        if answer not in ("yes", "no", "not yet"):
+            fails += 1
+            print("  FAIL %s's row in BOARD-IMAGES.md answers %r; this column has three answers - yes, no, and "
+                  "\"not yet: <reason>\" - and a fourth is a word no check can read" % (board, cell))
+        elif answer == "no":
             fails += 1
             print("  FAIL %s has a build row and BOARD-IMAGES.md says it has no image: %r" % (board, cell))
         elif answer.startswith("not yet") and ":" not in plain:

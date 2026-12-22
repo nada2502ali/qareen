@@ -67,8 +67,14 @@ const char *hb_cap_kind_dir(hb_cap_kind_t kind);
  * The defect this exists for: the web upload's evidence-reserve guard was written as
  * `if (hb_hal_storage_usage(...) == HB_OK && total > used) { ...refuse if short... }`, so a volume the HAL could not
  * measure skipped the guard entirely - the one failure the reserve exists to prevent, reached by the failure of the
- * measurement rather than by a full card. hb_log.c already answers this the other way round ("a volume that cannot be
- * measured is not a volume with room"), and the decision belongs in one place so the two cannot drift again.
+ * measurement rather than by a full card.
+ *
+ * N3's second half, and a sentence that was not true: this used to end "the decision belongs in one place so the two
+ * cannot drift again", and hb_log.c keeps its own copy of the condition - it needs a sticky flag and its own
+ * hysteresis (block below 512 KB, clear above 576 KB) that this function has no parameter for, and linking hb_store.c
+ * into every suite that logs is a cost the log does not pay. So the exception is named here rather than denied: two
+ * copies, and what they must agree on is the rule, not the thresholds - unmeasured is not room, full is not room,
+ * short is not room, and hb_log answers all three the same way this function does.
  *
  * The two production callers answer HB_ROOM_UNMEASURED differently, and both are right: hb_web.c's upload refuses
  * (someone else's file must not take the reserve), while hb_evidence.c's record writer proceeds (the record of what

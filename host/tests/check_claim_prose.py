@@ -83,8 +83,13 @@ def sources():
 # the name and an open parenthesis. A call inside a body has a statement or an assignment in front of it, and the
 # statement keywords are excluded by name because "return hb_foo(" starts with an identifier too.
 # The star can sit on the name ("const char *hb_hal_radio_owner(void)") or on the type; both are definitions.
+# D31's other direction: the pointer group allowed one star, so a declarator that carries a second one - the shape
+# "const char *const *hb_app_mission_row_words(" - did not match, and a function that is right there in the tree read
+# as missing from it. The auditor planted it in a claim row and got "the tree does not have it" about a real function.
+# The repeated "*const" group is allowed before the final star, because that is a declarator shape and not an escape.
 DEF_LINE = re.compile(r"^[ \t]*(?!(?:return|if|else|while|for|switch|case|goto|sizeof|do)\b)"
-                      r"(?:[A-Za-z_][A-Za-z0-9_]*[ \t]+)+?[ \t]*\**[ \t]*(hb_[a-z0-9_]+)[ \t]*\(", re.M)
+                      r"(?:[A-Za-z_][A-Za-z0-9_]*[ \t]+)+?"
+                      r"(?:[ \t]*\*[ \t]*const[ \t]+)*[ \t]*\**[ \t]*(hb_[a-z0-9_]+)[ \t]*\(", re.M)
 DEF_MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(hb_[a-z0-9_]+)[ \t]*\(", re.M)
 
 

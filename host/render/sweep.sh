@@ -743,7 +743,13 @@ echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel siz
 TREE=$(cd "$(dirname "$0")/../.." && pwd)
 # HB_ACCEPT=1 is the accept target's path (make frames-accept) and nothing else sets it: the run that measures the
 # frames is not the run that records them, except when a person says so on purpose and the acceptance is printed.
-if [ "${HB_ACCEPT:-0}" = "1" ]; then
+# N9: a fixture run changes frames on purpose. HB_FAKE_APS_N=30 asks the host for more access points than the page's
+# table holds, and four frames differ because of it, so the comparison below always failed it - and the wifi-found
+# gate died at this line before its checker was reached, which is why that gate had never run in the set. This switch
+# skips the comparison and says so on its own line: a run that skipped the inventory is not a run that passed it.
+if [ "${HB_NO_MANIFEST:-0}" = "1" ]; then
+  echo "sweep: frame inventory NOT compared to the committed baseline (HB_NO_MANIFEST=1) - this run's frames are a fixture's, not the tree's"
+elif [ "${HB_ACCEPT:-0}" = "1" ]; then
   python3 frames_accept.py "$ROOT" "$FRAME_LIST" "$n" "$TREE/host/render/frames.sha256" || exit 1
 else
   python3 frame_manifest.py "$ROOT" "$FRAME_LIST" "$n" "$TREE/host/render/frames.sha256" || exit 1

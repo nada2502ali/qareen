@@ -273,8 +273,11 @@ Two shapes, both generated from the claim register, both a scrolling column with
 8 px of page padding and a 4 px scrollbar.
 
 **The list.** A title row (`CAPABILITIES` in the large face, the row count in the
-small face on the right), a count line (`9 refused, 2 gated, 19 built`, counted
-from the register), then three sections in this order: REFUSED, GATED, BUILT.
+small face on the right), a count line (`%d absent, %d refused, %d gated, %d stub,
+%d built`, counted from the register), then five sections in this order: NOT
+PRESENT, REFUSED, GATED, STUB, BUILT. REFUSED is drawn only when a row sits under
+it; the other four headings are drawn whether or not they hold a row, because an
+empty heading is honest and a missing one makes a reader fill it in themselves.
 
 A row is the id and the name in the extra-small face, with the derived state
 beside it or under it. Which of the two is measured, not chosen per board: the

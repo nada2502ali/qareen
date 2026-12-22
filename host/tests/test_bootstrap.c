@@ -78,6 +78,11 @@ hb_result_t hb_hal_wifi_sta_config(const char *s, const char *p, const uint8_t b
  * own filename and README, and carried by no device build). The offsets are the format's, and hb_token_verify is what
  * reads them back - if this suite and the format ever disagree, the install is refused and the check says so. */
 #define KEY_ID 3u
+/* The key below is the development key, byte for byte: its public half is HB_KEY_MANIFEST_DEV_PEM in
+ * components/qareen/src/core/hb_keys.h, which the host build compiles in. That is why this suite is about the id and
+ * not about the material - a signature from this key verifies in any host build, and what makes the store's key the
+ * one that answers is KEY_ID, the id the store files it under, not the bytes. A reader who takes the fixture for a
+ * second key would be reading a test of key selection as a test of key material. */
 #define FIXTURE_KEY "../tests/fixtures/test-only-manifest-signing.key.pem"
 #define FIXTURE_PUB "../tests/fixtures/test-only-manifest-signing.pub.pem"
 
@@ -144,9 +149,6 @@ int main(void)
     hb_config_set_str("ap_pass", "bootstrap-test-secret");
     hb_perm_init();
     hb_netmgr_init();
-
-    checks++;
-    CHECK(!hb_perm_check(HB_PERM_NET_CONFIG), "a fresh device has not granted the network config");
 
     checks++;
     CHECK(!hb_perm_check(HB_PERM_NET_CONFIG), "a fresh device has not granted the network config");

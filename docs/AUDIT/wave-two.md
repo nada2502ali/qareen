@@ -33,6 +33,12 @@ in the arithmetic or the prose: a generated line said 32 claims with four bucket
 one commit after the register had 32, and the file a reader opens to understand the register listed three decisions
 against an enum of five.
 
+**A verdict read as a note.** The sixth class, and the only one that is about the person reading the gates rather than
+the gate. `check_callers` printed two failure lines after a list of orphans, the reader took them for the gate's own
+notes because that is where a note would sit, and reported green - twice, on two commits. The gate had said what it
+meant both times; the reading was the defect. The same shape as "520 of 520" being `./sweep.sh` rather than the gate:
+both readings were true and the sentence built on them was bigger than the reading.
+
 **A green badge over a red tree.** The workflow ran the gates, and a red gate did fail it; the Pages deploy fired
 independently and published anyway. Nobody ran the set locally either, which is why two gates - `check_callers` and
 `check_stubs` - had been red on `main` for hours while every report said green.
@@ -48,7 +54,11 @@ independently and published anyway. Nobody ran the set locally either, which is 
 3. **A document that looks right is not evidence.** The only way to tell is a second source that disagrees. A comment's
    claim about the code, a page's claim about the register, a badge's claim about a job - each was wrong somewhere in
    this batch, and each was found by comparing it to the thing it described rather than by reading it.
-4. **A number that nothing reads rots, and a sentence that describes code it no longer has is a defect of the same
+4. **A gate's verdict is its exit status and its closing summary line, never the absence of a complaint.** A red
+   gate's failure lines sit where a note would sit; a green run ends with the summary that says how many things it
+   read. If that line is not there, the gate did not pass - it stopped somewhere above it. This one applies to the
+   reader, not to the gate, which is why it is here and not in a commit message.
+5. **A number that nothing reads rots, and a sentence that describes code it no longer has is a defect of the same
    kind.** Five comments cited documents that `.gitignore` keeps out of the repository; two of them had been unreachable
    for weeks and nothing said so, because the checker that exists for exactly that read two `.md` files and no source.
 

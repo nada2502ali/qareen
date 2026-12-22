@@ -172,6 +172,19 @@ def main() -> int:
                        f"{'...' if len(missing) > 3 else ''}), "
                        f"{len(extra)} the manifest does not name ({', '.join('%s %s' % x for x in extra[:3])}"
                        f"{'...' if len(extra) > 3 else ''})")
+        # D33's remaining half: the record was compared against the manifest and never against the disk, so "3
+        # recorded, 2 written" passed and the passing line read "3 recorded of 3 the manifest names". A record that
+        # names a frame nobody wrote is a claim about a picture that does not exist - the same defect as a frame on
+        # disk nothing recorded, in the other direction - so every recorded name is looked for as a file.
+        on_disk = 0
+        for line in got_lines:
+            name = line.split()[-1] if len(line.split()) > 1 else line
+            if not name.endswith(".ppm"):
+                continue
+            if (d.parent / name).is_file() or (d / name).is_file():
+                on_disk += 1
+            else:
+                bad.append(f"{name}: the sweep recorded this frame and no file is there")
         recorded = {l.strip() for l in listed.read_text(encoding="utf-8").splitlines() if l.strip()}
         for sub in (boards or [d]):
             for ppm in sorted(sub.glob("*.ppm")):
@@ -183,7 +196,8 @@ def main() -> int:
             print(f"check_frames: {b}")
         return 1
     print(f"check_frames: {len(layouts)} frames, all rendered from {want}, {got_n if listed is not None else 0} "
-          f"recorded of {want_n if manifest.exists() else 0} the manifest names")
+          f"recorded, {on_disk if listed is not None else 0} of them on disk, of {want_n if manifest.exists() else 0} "
+          f"the manifest names")
     return 0
 
 if __name__ == "__main__":
