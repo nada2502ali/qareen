@@ -37,6 +37,11 @@ hb_result_t hb_manifest_check_target(const hb_manifest_t *m, const char *running
 // The image must be exactly what the manifest describes.
 hb_result_t hb_manifest_check_image(const hb_manifest_t *m, const void *image, size_t len);
 
+/* A3: how many bytes of the running image this manifest describes. HB_ERR_IMAGE_HASH when it describes none, or more
+ * than the partition it would have to be read from - a manifest naming an image of 3 MB for a 1 MB partition does not
+ * describe this device, and that is a refusal about the manifest rather than a failure to read anything. */
+hb_result_t hb_manifest_image_window(const hb_manifest_t *m, uint32_t partition_size, uint32_t *len);
+
 // Version floor and rollback counter against what this device already runs.
 hb_result_t hb_manifest_check_rollback(const hb_manifest_t *m, uint32_t running_version,
                                        uint32_t running_secure_version);

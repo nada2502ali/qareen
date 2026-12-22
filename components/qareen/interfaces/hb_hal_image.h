@@ -12,4 +12,10 @@
  * It answers false when it cannot read the image, and false is never a pass: a caller that gets false passes NULL to
  * the eval and the eval answers UNVERIFIABLE with the reason. The two must not be confused - "I could not read it" and
  * "it matches" are different sentences and the whole boot state depends on keeping them apart. */
-bool hb_hal_image_digest(uint8_t out[32]);
+/* A3: the digest covers exactly the bytes the manifest names, so the caller says how many. The manifest's image_size
+ * is that number, and it is checked against hb_hal_image_capacity() before this is asked - a manifest naming more than
+ * the partition holds describes some other device's image. */
+bool hb_hal_image_digest(uint32_t image_size, uint8_t out[32]);
+
+/* How many bytes the app partition this firmware booted from can give, or 0 when there is none to ask. */
+uint32_t hb_hal_image_capacity(void);

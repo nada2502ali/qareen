@@ -86,6 +86,14 @@ hb_result_t hb_manifest_check_rollback(const hb_manifest_t *m, uint32_t running_
     return HB_OK;
 }
 
+hb_result_t hb_manifest_image_window(const hb_manifest_t *m, uint32_t partition_size, uint32_t *len)
+{
+    if (!m || !len) return HB_ERR_ARG;
+    if (m->image_size == 0 || m->image_size > partition_size) return HB_ERR_IMAGE_HASH;
+    *len = m->image_size;
+    return HB_OK;
+}
+
 hb_result_t hb_manifest_check_image(const hb_manifest_t *m, const void *image, size_t len)
 {
     if (!m || (!image && len)) return HB_ERR_ARG;

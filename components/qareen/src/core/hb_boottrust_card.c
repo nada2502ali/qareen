@@ -87,9 +87,11 @@ hb_boot_state_t hb_boot_trust_check(void)
         }
         /* The length has to be one the named key can produce. Without this a
          * truncated or swapped signature was judged as a wrong signature (Q92). */
+        hb_manifest_t m;
+        bool have_m = false;
         if (sr == READ_OK) {
-            hb_manifest_t m;
             if (hb_manifest_decode(man, mlen, &m) == HB_OK) {
+                have_m = true;
                 const size_t want = hb_crypto_sig_len_for_key(m.key_id);
                 // A range, not a length: see hb_boot_sig_len_ok. This line used to
                 // demand exactly the key's maximum, which refused 32 of 40 valid
@@ -109,9 +111,27 @@ hb_boot_state_t hb_boot_trust_check(void)
         }
         /* Q416 closed, and Q553/Q732 with it: the running image's digest comes from hb_hal_image_digest(), and a caller
          * that cannot get one passes NULL - which the eval answers as UNVERIFIABLE, never as a pass. "I could not read
-         * the image" and "the image matches" stay two different sentences. */
+         * the image" and "the image matches" stay two different sentences.
+         *
+         * A3: and the digest covers the window the manifest names, not the partition. A manifest whose image_size is
+         * zero or larger than the app partition this device booted from does not describe this device's image at all,
+         * so it is REFUSED - a refusal is a verdict about the manifest, while an unreadable partition is only the
+         * absence of one, and the two must not trade places. */
         uint8_t running[32];
-        const bool measured = hb_hal_image_digest(running);
+        bool measured = false;
+        if (have_m) {
+            const uint32_t cap = hb_hal_image_capacity();
+            uint32_t window = 0;
+            if (hb_manifest_image_window(&m, cap, &window) != HB_OK) {
+                s_state = HB_BOOT_REFUSED;
+                snprintf(s_why, sizeof s_why,
+                         "manifest names an image of %u byte(s); the app partition holds %u",
+                         (unsigned)m.image_size, (unsigned)cap);
+                HB_LOGE("boot", "manifest REFUSED: %s", s_why);
+                return s_state;
+            }
+            measured = hb_hal_image_digest(window, running);
+        }
         s_state = hb_boot_trust_eval(man, mlen, sr == READ_MISSING ? NULL : sig,
                                      sr == READ_MISSING ? 0 : siglen,
                                      profile, measured ? running : NULL, s_why, sizeof s_why);

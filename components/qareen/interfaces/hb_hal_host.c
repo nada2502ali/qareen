@@ -437,7 +437,33 @@ int hb_hal_host_unused(void) { return 0; }
 #include "hb_crypto.h"
 #include <stdio.h>
 #include <stdlib.h>
-bool hb_hal_image_digest(uint8_t out[32])
+/* A3: the fixture file is the host's partition, and the manifest's image_size is the window into it. A real partition
+ * is larger than the image it holds, so the fixture must be able to be as well - a file that is exactly the image can
+ * never tell a digest of the image from a digest of the partition, which is why the defect this covers was invisible
+ * on the host. */
+static uint32_t host_image_length(const char *path, FILE **out)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return 0; }
+    const long n = ftell(f);
+    if (n <= 0) { fclose(f); return 0; }
+    rewind(f);
+    *out = f;
+    return (uint32_t)n;
+}
+
+uint32_t hb_hal_image_capacity(void)
+{
+    const char *path = getenv("HB_IMAGE_BIN");
+    if (!path || !path[0]) return 0;
+    FILE *f = NULL;
+    const uint32_t n = host_image_length(path, &f);
+    if (f) fclose(f);
+    return n;
+}
+
+bool hb_hal_image_digest(uint32_t image_size, uint8_t out[32])
 {
     const char *path = getenv("HB_IMAGE_BIN");
     /* The trace exists because a verdict that is identical for three different inputs is not choosing wrongly, it is not
@@ -445,21 +471,25 @@ bool hb_hal_image_digest(uint8_t out[32])
      * arrived" can be told from "the value arrived and was judged". Host builds only, off unless asked. */
     const bool trace = getenv("HB_IMAGE_TRACE") != NULL;
     if (trace) {
-        fprintf(stderr, "image|HB_IMAGE_BIN=%s|out=%s\n", path ? path : "(unset)", out ? "yes" : "no");
+        fprintf(stderr, "image|HB_IMAGE_BIN=%s|out=%s|window=%u\n", path ? path : "(unset)", out ? "yes" : "no",
+                (unsigned)image_size);
     }
     if (!path || !path[0] || !out) return false;
-    FILE *f = fopen(path, "rb");
+    FILE *f = NULL;
+    const uint32_t n = host_image_length(path, &f);
     if (!f) return false;
-    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return false; }
-    const long n = ftell(f);
-    if (n <= 0) { fclose(f); return false; }
-    rewind(f);
-    /* The image is small enough to hold for a hash and the host has the memory for it; the device reads its partition in
+    if (image_size == 0 || image_size > n) {
+        if (trace) fprintf(stderr, "image|window %u does not fit the %u byte(s) the fixture holds\n",
+                           (unsigned)image_size, (unsigned)n);
+        fclose(f);
+        return false;
+    }
+    /* The window is small enough to hold for a hash and the host has the memory for it; the device reads its partition in
      * chunks instead (hb_hal_image.c), because there the image is the running one and there is no heap to spare. */
-    uint8_t *buf = malloc((size_t)n);
+    uint8_t *buf = malloc(image_size);
     if (!buf) { fclose(f); return false; }
-    const size_t got = fread(buf, 1, (size_t)n, f);
-    bool ok = (got == (size_t)n) && !ferror(f);
+    const size_t got = fread(buf, 1, image_size, f);
+    bool ok = (got == image_size) && !ferror(f);
     fclose(f);
     if (ok) ok = hb_sha256(buf, got, out) == HB_OK;
     if (trace) {
@@ -473,6 +503,7 @@ bool hb_hal_image_digest(uint8_t out[32])
     free(buf);
     return ok;
 }
+
 #else
 /* The device's digest is hb_hal_image.c's, over its own partition. A device binary that asks this file for one is a
  * link error rather than a false answer, which is the louder of the two. */

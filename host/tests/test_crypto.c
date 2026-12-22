@@ -115,6 +115,23 @@ int main(int argc, char **argv)
     expect("short image refused", hb_manifest_check_image(&m, image, image_len - 1),
            HB_ERR_IMAGE_HASH);
 
+    /* A3: the window the digest must cover is the manifest's image_size, and it has to fit the partition it would be
+     * read from. A manifest naming more bytes than the partition holds describes another device's image; naming none
+     * describes nothing, and hashing nothing would produce a digest a manifest could legitimately carry. */
+    {
+        uint32_t win = 0;
+        expect("a manifest whose image fits the partition gives its size",
+               hb_manifest_image_window(&m, (uint32_t)image_len + 512, &win), HB_OK);
+        expect("and the window is the image, not the partition",
+               win == (uint32_t)image_len ? HB_OK : HB_ERR_IMAGE_HASH, HB_OK);
+        expect("a manifest naming more than the partition holds is refused",
+               hb_manifest_image_window(&m, (uint32_t)image_len - 1, &win), HB_ERR_IMAGE_HASH);
+        hb_manifest_t zero = m;
+        zero.image_size = 0;
+        expect("a manifest naming no image is refused",
+               hb_manifest_image_window(&zero, 1024 * 1024, &win), HB_ERR_IMAGE_HASH);
+    }
+
     expect("truncated manifest refused", hb_manifest_decode(manifest, mlen - 1, &back),
            HB_ERR_MANIFEST_FORMAT);
     uint8_t longer[HB_MANIFEST_MAX_LEN];
