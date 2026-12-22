@@ -3,6 +3,7 @@
 #include "hb_screens.h"
 #include "hb_ui.h"
 #include <stdio.h>
+#include <string.h>
 
 static lv_obj_t *s_page;
 static lv_obj_t *s_parent;
@@ -18,9 +19,26 @@ static void page_fill(void)
     const int16_t foot_y = (int16_t)(H - foot_h);
     char b[64];
 
+    /* A5: the head is the card's answer, not the switch's position. It read hb_log_persist_enabled(), so a device
+     * whose card was full, whose file would not open, or whose volume could not be measured said PERSIST ON over a log
+     * that was writing nothing - Q275 still on the glass after the module learned the difference. When the log is
+     * writing, the head names the setting; when it is not, the head is the reason, because that is the thing a person
+     * needs from the top of this page. The PERSIST row below keeps the setting, which is what the press changes. */
+    char badge[20];
+    {
+        const char *st = hb_log_state_word();
+        const bool setting = strcmp(st, "on") == 0 || strcmp(st, "off") == 0;
+        size_t k = 0;
+        if (setting) { memcpy(badge, "PERSIST ", 8); k = 8; }
+        for (size_t i = 0; st[i] && k + 1 < sizeof badge; i++, k++) {
+            const char ch = st[i];
+            badge[k] = (ch >= 'a' && ch <= 'z') ? (char)(ch - 32) : ch;
+        }
+        badge[k] = 0;
+    }
+
     hb_sheet_page_t pg;
-    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > LOG", "SYSTEM LOG",
-                        hb_log_persist_enabled() ? "PERSIST ON" : "PERSIST OFF");
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > LOG", "SYSTEM LOG", badge);
     s_page = pg.page;
     lv_obj_t *body = pg.body;
 
