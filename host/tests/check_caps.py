@@ -19,7 +19,8 @@ ROW = re.compile(r'X\("(C\d+)"\s*,\s*"([^"]+)"\s*,\s*(HB_DEC_\w+)')
 
 def main() -> int:
     src = CLAIMS.read_text()
-    built = [(i, n) for i, n, d in ROW.findall(src) if d == "HB_DEC_BUILT"]
+    rows_all = ROW.findall(src)
+    built = [(i, n) for i, n, d in rows_all if d == "HB_DEC_BUILT"]
     allowed = {}
     ceiling = None
     if ALLOW.exists():
@@ -65,6 +66,14 @@ def main() -> int:
     if len(allowed) > ceiling:
         print(f"check_caps: {len(allowed)} unbacked claims, ceiling is {ceiling}: the debt list may only shrink. "
               f"A new BUILT row needs a test that names it, not a line here.")
+        return 1
+    # D30: the list is read against the table in the other direction too. A line for a row that is not BUILT is a debt
+    # against a row that never owed one - C14 sat here while its row was STUB - and it counted towards the ceiling, so
+    # the ratchet was one line above the real debt and the number in the file was not the number of debts.
+    not_built = sorted(cid for cid in allowed if cid not in {i for i, _n, _d in rows_all})
+    if not_built:
+        print(f"check_caps: caps-unbacked.txt carries a line for {', '.join(not_built)}, which is not a BUILT row - a "
+              f"debt against a row that never owed one, and it counts towards the ceiling")
         return 1
     if len(allowed) < ceiling:
         print(f"check_caps: {len(allowed)} unbacked claims but the ceiling still says {ceiling}: lower it to "

@@ -23,6 +23,8 @@ a stamp copied from another tree is still refused because it is neither. An expe
 the command line is exact - the caller named the commit under test.
 """
 import json
+from collections import Counter
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -102,11 +104,74 @@ def main() -> int:
         bad.append(f"no .checked-frames beside {d} - nothing records what drew these frames, so a partial sweep "
                    f"cannot be told from a full one")
     else:
-        want_n = len([l for l in manifest.read_text(encoding="utf-8").splitlines() if l.strip()])
-        got_n = len([l for l in listed.read_text(encoding="utf-8").splitlines() if l.strip()])
-        if got_n != want_n:
-            bad.append(f"the sweep recorded {got_n} frame(s) and frames.sha256 names {want_n} - "
-                       f"{'a sweep that stopped early' if got_n < want_n else 'frames the manifest does not know'}")
+        # D33: two counts, compared to each other. One scene missing and another drawn twice passed, and a basename
+        # recorded for one board was accepted for any board - the number was the whole comparison. The two sets are
+        # compared now, as (board, scene) pairs, because the two files name a frame differently on purpose: the
+        # manifest names the published frame (evidence/frames/<board>__<scene>__<state>__<boot>.ppm) and the sweep
+        # records what it drew in its own output layout (<board>[-<state>]/<scene>.ppm). Comparing the raw strings
+        # would report 520 missing and 520 extra on a perfect sweep, which is how a check gets switched off.
+        want_lines = [l for l in manifest.read_text(encoding="utf-8").splitlines() if l.strip()]
+        got_lines = [l for l in listed.read_text(encoding="utf-8").splitlines() if l.strip()]
+        want_n, got_n = len(want_lines), len(got_lines)
+        # The two files name a frame differently on purpose, so the comparison is on the (board, scene) name both can
+        # produce - the D33 property is that a frame's NAME is compared, so one scene missing and another drawn twice
+        # is caught, and a basename recorded for one board is not accepted for another:
+        #   manifest  evidence/frames/<board>__<scene>__<state>__<boot>.ppm
+        #             evidence/frames/<board>__<kind>__<scene>__<state>__<boot>.ppm   (a probe)
+        #   recorded  <board>/<scene>.ppm        <board>-<state>/<scene>.ppm
+        #             probes/<board>/<kind>/<state>/<scene>.ppm
+        # Comparing the raw strings reported 520 missing and 520 extra on a perfect sweep, which is how a check gets
+        # switched off; comparing only the counts is the defect this closes.
+        STATES = ("verified", "absent", "unprovisioned", "provisioned-fixture")
+
+        def manifest_key(line):
+            tail = line.split("evidence/frames/", 1)[-1]
+            parts = tail[:-4].split("__") if tail.endswith(".ppm") else tail.split("__")
+            if len(parts) == 4:                       # <board>__<scene>__<state>__<boot>
+                return (parts[0], parts[1])
+            if len(parts) == 5:                       # <board>__<kind>__<scene>__<state>__<boot>
+                return (parts[0], parts[1] + "/" + parts[2])
+            if len(parts) == 6:                       # a probe with a sub-directory, or with its state in the middle
+                if parts[2] in STATES:
+                    return (parts[0], parts[1] + "/" + parts[3])
+                return (parts[0], parts[1] + "/" + parts[2] + "/" + parts[3])
+            return ("?", tail)
+
+        def recorded_key(line):
+            name = line.split()[-1] if len(line.split()) > 1 else line
+            bits = name[:-4].split("/") if name.endswith(".ppm") else name.split("/")
+            if len(bits) >= 4 and bits[0] == "probes":
+                # The sweep's record names a probe by kind and scene; the state it ran in is either the path
+                # component before the scene or not in the path at all. Probes are compared by name, and the plain
+                # frames below carry the state, so a probe's two runs are held by their two manifest names.
+                if len(bits) > 4 and bits[3] in STATES:
+                    return (bits[1], bits[2] + "/" + bits[-1])
+                return (bits[1], bits[2] + ("/" + bits[3] if len(bits) > 4 else "") + "/" + bits[-1])
+            if len(bits) == 2:
+                board = bits[0]
+                for suffix in STATES:
+                    if board.endswith("-" + suffix):
+                        board = board[:-len(suffix) - 1]
+                        break
+                return (board, bits[1])
+            return ("?", name)
+
+        # Names, counted. A set of names cannot tell one run of a scene from two - a scene is drawn once per device
+        # state, so (board, scene) appears as many times as the manifest names it - and a set of names with the state
+        # taken from the recorded path is wrong, because the sweep's output directory does not follow the device state
+        # (07-settings-refused is drawn unprovisioned and written under <board>/; the frame's own layout record says so).
+        # So the multiset is compared: a name missing, a name drawn twice, and a name under the wrong board are all
+        # differences here, which is the property D33 asks for without inventing a state the record does not carry.
+        want_set = Counter(manifest_key(l) for l in want_lines)
+        got_set = Counter(recorded_key(l) for l in got_lines)
+        if got_set != want_set:
+            missing = sorted((want_set - got_set).elements())
+            extra = sorted((got_set - want_set).elements())
+            bad.append(f"the sweep recorded {got_n} frame(s) and frames.sha256 names {want_n}: "
+                       f"{len(missing)} missing ({', '.join('%s %s' % x for x in missing[:3])}"
+                       f"{'...' if len(missing) > 3 else ''}), "
+                       f"{len(extra)} the manifest does not name ({', '.join('%s %s' % x for x in extra[:3])}"
+                       f"{'...' if len(extra) > 3 else ''})")
         recorded = {l.strip() for l in listed.read_text(encoding="utf-8").splitlines() if l.strip()}
         for sub in (boards or [d]):
             for ppm in sorted(sub.glob("*.ppm")):

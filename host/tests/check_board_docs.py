@@ -100,9 +100,23 @@ def main():
             fails += 1
             print("  FAIL %s has a build row and no row in BOARD-IMAGES.md" % board)
             continue
-        if cell.lower().startswith("no"):
+        # D32: this read the cell's first two characters, so a bolded "**no**" passed while "no" failed - and the
+        # column already bolds its other values ("**yes**, ..."). The emphasis is markup, not the answer, so the markup
+        # comes off first and the answer is read whole.
+        #
+        # Three answers, because a build row can land before the first dispatch runs: "yes", a bare "no", and "not
+        # yet" - and the last is only an answer when it says why. A bare "no" beside a build row is the D19 defect
+        # (the image existed and the page said it did not); "not yet: the row landed today and no dispatch has run
+        # since" is a fact a person can check, and refusing it would push the page towards a vaguer word.
+        plain = re.sub(r"[*_`]", "", cell).strip().lower()
+        answer = plain.split(":")[0].strip()
+        if answer == "no" or answer.startswith("no "):
             fails += 1
             print("  FAIL %s has a build row and BOARD-IMAGES.md says it has no image: %r" % (board, cell))
+        elif answer.startswith("not yet") and ":" not in plain:
+            fails += 1
+            print("  FAIL %s says not yet and gives no reason, so nobody can tell a row that landed today from a "
+                  "release that broke: %r" % (board, cell))
 
     text = MANIFEST_README.read_text(encoding="utf-8")
     # The sentence that names input kinds: every board it puts beside HB_INPUT_NONE must declare it.
@@ -116,7 +130,11 @@ def main():
 
     # D5: the keyboard section may exist only when a keyboard board really is missing its pins, and then it has to
     # name that board. A section about pins the manifests carry is a document that has outlived its subject.
-    if "The keyboard pin maps are missing" in text:
+    # D32: this keyed on the literal heading, so the same false section under another heading passed. What the rule is
+    # about is the claim, not where it sits: a line that says a keyboard pin map is missing or absent, wherever it is.
+    KEYBOARD_CLAIM = re.compile(r"pin\s+maps?[^\n]{0,60}\b(missing|absent)\b"
+                                r"|\b(missing|absent)\b[^\n]{0,40}pin\s+maps?", re.I)
+    if any(KEYBOARD_CLAIM.search(ln) for ln in text.splitlines()):
         gap = keyboard_gap()
         if not gap:
             fails += 1

@@ -79,19 +79,44 @@ def sources():
     return index
 
 
+# D31: a definition or a declaration is a line that starts with something in front of the name - a return type - then
+# the name and an open parenthesis. A call inside a body has a statement or an assignment in front of it, and the
+# statement keywords are excluded by name because "return hb_foo(" starts with an identifier too.
+# The star can sit on the name ("const char *hb_hal_radio_owner(void)") or on the type; both are definitions.
+DEF_LINE = re.compile(r"^[ \t]*(?!(?:return|if|else|while|for|switch|case|goto|sizeof|do)\b)"
+                      r"(?:[A-Za-z_][A-Za-z0-9_]*[ \t]+)+?[ \t]*\**[ \t]*(hb_[a-z0-9_]+)[ \t]*\(", re.M)
+DEF_MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(hb_[a-z0-9_]+)[ \t]*\(", re.M)
+
+
 def defined_names():
-    """Every hb_ identifier the tree defines or mentions, so a name in the table can be looked up."""
+    """Every hb_ name the tree DEFINES, so a name in the table can be looked up.
+
+    D31: this collected every hb_ name that appeared anywhere, hb_claims.h included - so a claim row that wrote a
+    function with parentheses made the name exist for the check that reads that row. The auditor planted
+    hb_scope_revokes(), which exists nowhere, and hb_scope_confirm(), the exact phantom D11 was about, and the gate
+    passed both: it was certifying the table with the table. A name counts now when a line in some other file is shaped
+    like its definition or declaration, and the file whose prose is under test is not a witness to its own claims.
+    """
     names = set()
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for fname in filenames:
             if not fname.endswith(SOURCE_EXTS):
                 continue
+            path = Path(dirpath) / fname
             try:
-                text = (Path(dirpath) / fname).read_text(encoding="utf-8", errors="replace")
+                text = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            names.update(FUNC_ANY.findall(text))
+            text = strip_comments(text)
+            if path == CLAIMS:
+                # The register's own prose is what this check reads, so the file is not a witness to itself: the string
+                # literals are removed before the definition scan, so a row that writes a name in a sentence cannot
+                # make that name exist. Its real definitions - the static inline helpers the table lives beside - stay,
+                # because a definition line cannot be inside a string.
+                text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', text)
+            names.update(DEF_LINE.findall(text))
+            names.update(DEF_MACRO.findall(text))
     return names
 
 

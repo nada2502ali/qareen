@@ -23,8 +23,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import split_gates  # the owner of the gate count, so this check reads it rather than a second copy of it
 
 MAKEFILE = pathlib.Path(__file__).resolve().parent.parent / "render" / "Makefile"
-BUILD = re.compile(r"(^|\s)(make\b|\$\(MAKE\)|\./sweep\.sh|\./render\b)")
-CHECKER = re.compile(r"python3")
+# D35: the vocabulary was make, $(MAKE), ./sweep.sh and ./render for a build and python3 for a checker, so a gate that
+# ran `idf.py build >/dev/null; python3 check_x.py` passed the rule it was written for. The set is wider than the table
+# uses today on purpose: a rule that only knows the words currently in the table stops holding the first time someone
+# writes the next one. What it still cannot see is a build wrapped in a script whose name says nothing - that is what the
+# sentence in the gate document is for, and it is why this is a vocabulary and not a proof.
+BUILD = re.compile(r"(^|\s)(make\b|\$\(MAKE\)|\./sweep\.sh|\./render\b|\./render-crypto\b|idf\.py\b|cmake\b|"
+                   r"ninja\b|gcc\b|clang\b|cc\b|npm\b|node\b)")
+CHECKER = re.compile(r"python3|\bpython\b|\bbash\b|\bsh\s|node\b|\./check_[a-z_]+")
 
 
 def gates_block(text):

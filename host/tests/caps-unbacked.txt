@@ -1,4 +1,4 @@
-# ceiling: 17  (may only shrink; raise it only with a reason nobody can argue with)
+# ceiling: 16  (may only shrink; raise it only with a reason nobody can argue with)
 # Capabilities marked BUILT that no host test names yet.
 # Each line is a debt, not an exemption: it closes when a suite names the id (a `// caps: Cxx` line in the
 # suite that proves it) and the line is deleted. check_caps.py fails on a BUILT row that is neither named by
@@ -11,7 +11,6 @@ C04 no host test names SHARED RADIO yet; the suite that proves it has to carry t
 C05 no host test names SYSTEM STATUS yet; the suite that proves it has to carry the id
 C10 no host test names WI-FI SCAN yet; the suite that proves it has to carry the id
 C11 no host test names BLE SCAN yet; the suite that proves it has to carry the id
-C14 no host test names NFC READ UID yet; the suite that proves it has to carry the id
 C20 no host test names EVIDENCE CHAIN yet; the suite that proves it has to carry the id
 C26 no host test names CSI MOTION yet; the suite that proves it has to carry the id
 C28 no host test names SENSORS yet; the suite that proves it has to carry the id
