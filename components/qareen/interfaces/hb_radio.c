@@ -57,6 +57,11 @@ static bool s_killed;
 static char s_kill_reason[HB_LEASE_REASON];
 
 static bool s_cap_live;
+/* A21: how many holders of the one promiscuous bit there are. A second acquire by the same owner used to succeed and
+ * hand back the same lease, so either holder's release turned the bit off under the other - the lease identified the
+ * grant, not the number of people standing on it. Not reachable today (no feature asks twice), and a nesting count is
+ * the difference between "not reachable today" and "cannot happen". */
+static uint8_t s_cap_depth;
 static uint32_t s_cap_gen;
 static uint32_t s_cap_tag;
 static char s_cap_owner[HB_LEASE_HOLDER];
@@ -377,6 +382,7 @@ void hb_hal_radio_kill(const char *reason)
     if (s_cap_live) blind_open(s_cap_owner, HB_RADIO_MONITOR, reason);
     for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++) s_slots[i].live = false;
     s_cap_live = false;
+    s_cap_depth = 0;
     s_mode = HB_RADIO_IDLE;
     s_killed = true;
     s_gen++;
@@ -449,6 +455,7 @@ hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out)
         r = HB_ERR_BUSY;
     } else if (!s_cap_live) {
         s_cap_live = true;
+        s_cap_depth = 1;
         s_cap_gen = s_gen;
         s_cap_tag = s_tag_next++;
         snprintf(s_cap_owner, sizeof s_cap_owner, "%s", owner);
@@ -456,6 +463,9 @@ hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out)
         out->slot = 0;
         out->tag = (uint16_t)(s_cap_tag & 0xFFFFu);
     } else {
+        /* A21: the same owner asking again is a second holder of the same bit. The lease is the same lease - there is
+         * one bit - and the depth is what remembers that two holders exist, so the first release cannot free it. */
+        if (s_cap_depth < 255) s_cap_depth++;
         out->gen = s_cap_gen;
         out->slot = 0;
         out->tag = (uint16_t)(s_cap_tag & 0xFFFFu);
@@ -480,8 +490,12 @@ hb_result_t hb_hal_capture_release(const hb_lease_t *lease)
         HB_LOGW("radio", "a capture release presented a lease this arbiter did not grant; held by %s",
                 s_cap_live ? s_cap_owner : "-");
         r = HB_ERR_BUSY;
+    } else if (s_cap_depth > 1) {
+        /* A21: one holder let go and another is still holding. */
+        s_cap_depth--;
     } else {
         s_cap_live = false;
+        s_cap_depth = 0;
         s_cap_owner[0] = 0;
     }
     xSemaphoreGive(s_lock);

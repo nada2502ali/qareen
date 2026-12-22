@@ -97,6 +97,23 @@ int main(void)
     check("and gives it back", hb_hal_capture_release(&cap) == HB_OK);
     check("an empty owner is refused", hb_hal_capture_acquire("", &cap) == HB_ERR_ARG);
 
+    /* A21: the one promiscuous bit can have two holders, and the count is what keeps one holder's release from turning
+     * it off under the other. Not reachable today - no feature asks twice - and that is exactly why it needs a case:
+     * the next feature that asks twice would otherwise free the bit from under whoever asked first. */
+    {
+        hb_lease_t a = HB_LEASE_NONE, b = HB_LEASE_NONE;
+        check("a holder takes capture", hb_hal_capture_acquire("csi", &a) == HB_OK);
+        check("the same owner asking again is granted, not refused", hb_hal_capture_acquire("csi", &b) == HB_OK);
+        check("and it is the same bit, so the lease is the same lease", a.gen == b.gen && a.tag == b.tag);
+        check("the first holder's release does not free it", hb_hal_capture_release(&a) == HB_OK);
+        check("capture is still on for the second holder", strcmp(hb_hal_capture_owner(), "csi") == 0);
+        check("and its lease is still live", hb_hal_capture_lease_live(&b));
+        check("the second holder's release frees it", hb_hal_capture_release(&b) == HB_OK);
+        check("capture is off", hb_hal_capture_owner()[0] == 0);
+        check("and a third release is refused, because there is nothing to release",
+              hb_hal_capture_release(&b) == HB_ERR_BUSY);
+    }
+
 
     /* Q437: the radio is where an action on the world starts, so acquisition asks the gate. This suite
      * measures what acquire does with the answer, not what the answer should be - the gate's verdicts are
