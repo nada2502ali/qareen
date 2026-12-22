@@ -30,6 +30,21 @@ static void check(const char *what, bool ok)
 
 static bool has(const char *rec, const char *frag) { return strstr(rec, frag) != NULL; }
 
+/* A9's two bodies: one that does its work, one that fails it, so the run's answer can be told from the record's. */
+static hb_result_t body_ok(void *ctx, hb_effect_proof_t *proof)
+{
+    (void)ctx;
+    proof->proved = true;
+    snprintf(proof->kind, sizeof proof->kind, "frame");
+    snprintf(proof->value, sizeof proof->value, "sent");
+    return HB_OK;
+}
+static hb_result_t body_fails(void *ctx, hb_effect_proof_t *proof)
+{
+    (void)ctx; (void)proof;
+    return HB_ERR_BUSY;
+}
+
 int main(void)
 {
     char rec[HB_EFFECT_REC_CAP];
@@ -129,6 +144,28 @@ int main(void)
         check("the passive authority's record is built", n > 0);
         check("it names the passive authority", has(grec, "\"authority\":\"passive\""));
         check("it does not claim a scope token", !has(grec, "scope_token"));
+    }
+
+    /* A9: an effect that ran and whose record could not be written is not a success. The gate refuses what it cannot
+     * record; the run's answer has to agree with the gate it passed, or the page says the effect happened and nothing
+     * in the answer says the chain has no record of it. The host has no card, so the record's answer is set here - the
+     * device's own shape is a store that failed, and this is the same branch. */
+    {
+        hb_gate_decision_t d = HB_GATE_REFUSED_REGISTER;
+        hb_effect_host_record_result(HB_ERR);
+        const hb_result_t lost = hb_effect_run_gated(HB_EFFECT_IR_TX, 0, HB_AUTH_MANAGEMENT_TOKEN, "test",
+                                                     body_ok, NULL, &d);
+        check("a run whose record was lost answers UNRECORDED", lost == HB_ERR_UNRECORDED);
+        check("and the gate still allowed it", d == HB_GATE_ALLOW);
+        hb_effect_host_record_result(HB_OK);
+        const hb_result_t kept = hb_effect_run_gated(HB_EFFECT_IR_TX, 0, HB_AUTH_MANAGEMENT_TOKEN, "test",
+                                                     body_ok, NULL, &d);
+        check("a run whose record landed answers the body's result", kept == HB_OK);
+        hb_effect_host_record_result(HB_ERR);
+        const hb_result_t failed = hb_effect_run_gated(HB_EFFECT_IR_TX, 0, HB_AUTH_MANAGEMENT_TOKEN, "test",
+                                                       body_fails, NULL, &d);
+        check("a run that failed keeps its own failure, not the record's", failed == HB_ERR_BUSY);
+        hb_effect_host_record_result(HB_OK);
     }
 
     printf("test_effect_record: %d checks, %d failures\n", s_pass + s_fail, s_fail);

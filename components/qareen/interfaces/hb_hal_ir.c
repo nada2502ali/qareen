@@ -70,7 +70,8 @@ static hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
     if (hb_hal_radio_killed()) {   /* kill may have landed during gate I/O */
         hb_effect_proof_t proof;
         hb_effect_proof_set(&proof, false, "nec-target", "radio killed");
-        hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_BUSY, &proof);
+        /* A9: the run's own failure is the answer here; a lost record cannot replace it. */
+        (void)hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_BUSY, &proof);
         if (hb_hal_radio_release(&lease) != HB_OK)
             HB_LOGW("ir", "lease release refused after kill");
         return HB_ERR_BUSY;
@@ -84,7 +85,7 @@ static hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
 
     uint32_t durations[HB_IR_MAX_DURATIONS];
     if (hb_ir_encode_nec(target, durations, HB_IR_MAX_DURATIONS) == 0) {
-        hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_ARG, &proof);
+        (void)hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_ARG, &proof);
         if (hb_hal_radio_release(&lease) != HB_OK)
             HB_LOGW("ir", "lease release refused after encode failure");
         return HB_ERR_ARG;

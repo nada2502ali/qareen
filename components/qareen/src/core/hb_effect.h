@@ -44,6 +44,13 @@ typedef struct {
 // The body of an effect: does the work and fills in whatever proof it can.
 typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
 
+#ifdef HB_HOST_BUILD
+/* The host build has no card, so its record answers HB_OK. A suite that needs the device's failing shape sets the
+ * answer here, because the branch in hb_effect_run_gated that turns a lost record into HB_ERR_UNRECORDED cannot be
+ * reached on the host otherwise - and a branch nothing can reach is a branch nobody has checked. */
+void hb_effect_host_record_result(hb_result_t r);
+#endif
+
 /* The fixed reasons an ungated record may give. Fixed strings rather than free prose, because they
  * go into the chain and a reader counts them: "how many actions on this device were local and
  * ungated, and for which reasons" has to be a query, not a reading exercise.
@@ -128,5 +135,9 @@ const hb_effect_proof_t *hb_effect_last_proof(void);
 hb_result_t hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
                                      hb_result_t result, const hb_effect_proof_t *proof);
 
-void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+/* A9: the record answers now. It was void, so an effect that ran and whose record could not be written reported
+ * success - the one thing the gate refuses to do, since the gate refuses what it cannot record. The return is the
+ * store's answer, and hb_effect_run_gated() turns a lost record into HB_ERR_UNRECORDED. A caller whose own result is
+ * already a failure keeps that failure: the record's fate does not turn a failed run into a different failure. */
+hb_result_t hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
                       hb_result_t result, const hb_effect_proof_t *proof);

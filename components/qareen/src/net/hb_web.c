@@ -369,7 +369,10 @@ static esp_err_t put_file(httpd_req_t *r)
         snprintf(obs, sizeof obs, "inbox/%.64s %u bytes, renamed into place", name, (unsigned)total);
         hb_effect_proof_set(&proof, true, "authority: management_token", obs);
         snprintf(proof.digest, sizeof proof.digest, "%s", filehex);
-        hb_effect_record(HB_EFFECT_CARD_WRITE, 0, "web:inbox", HB_OK, &proof);
+        /* A9: the file is already stored, and the response is about the file. A record that did not land is a
+         * gap in the chain and the writer logs it; the upload does not become a failure the client can retry
+         * into a duplicate. */
+        (void)hb_effect_record(HB_EFFECT_CARD_WRITE, 0, "web:inbox", HB_OK, &proof);
     }
     if (bad) {
         remove(tmp);

@@ -174,18 +174,25 @@ hb_result_t hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const
 #endif
 }
 
-void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                      hb_result_t result, const hb_effect_proof_t *proof)
+#ifdef HB_HOST_BUILD
+static hb_result_t s_host_record = HB_OK;
+void hb_effect_host_record_result(hb_result_t r) { s_host_record = r; }
+#endif
+
+hb_result_t hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                             hb_result_t result, const hb_effect_proof_t *proof)
 {
 #ifndef HB_HOST_BUILD
-    write_record(e, target_ip_be, source, result, proof, true);
+    const hb_result_t rec = write_record(e, target_ip_be, source, result, proof, true);
 #else
     (void)e; (void)target_ip_be; (void)source; (void)result; (void)proof;
+    const hb_result_t rec = s_host_record;
 #endif
     if (proof && proof->proved)
         HB_LOGI("effect", "%s: proved %s=%s", hb_gate_effect_name(e), proof->kind, proof->value);
     else
         HB_LOGI("effect", "%s: %d, unproved", hb_gate_effect_name(e), (int)result);
+    return rec;
 }
 
 /* The proof the last gated run produced. The console prints the effect's own words for what it observed when the
@@ -210,7 +217,12 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, hb_authori
     memset(&proof, 0, sizeof proof);
     const hb_result_t r = body(ctx, &proof);
     s_last_proof = proof;
-    hb_effect_record(e, target_ip_be, source, r, &proof);
+    const hb_result_t rec = hb_effect_record(e, target_ip_be, source, r, &proof);
+    /* A9: an effect that ran and whose record could not be written is not a success. The gate refuses what it cannot
+     * record, and the run's answer has to agree with the gate it passed - otherwise the page says the effect happened,
+     * the chain has no record of it, and nothing in the answer says the record is missing. A run that failed keeps its
+     * own failure: the record's fate cannot turn one failure into another. */
+    if (r == HB_OK && rec != HB_OK) return HB_ERR_UNRECORDED;
     return r;
 }
 
