@@ -9,6 +9,7 @@
 #include "hb_log.h"
 #include "hb_netmgr.h"
 #include "hb_toolkit.h"
+#include "esp_timer.h"
 #include "hb_theme.h"
 #include "hb_screens.h"
 #include "hb_ui.h"
@@ -156,6 +157,22 @@ static const char *sec_name(uint8_t a)
  * loop to be tested. */
 static bool task_stop(void *ctx) { return hb_task_should_stop((hb_task_t *)ctx); }
 
+/* A16: the scan's clock. On a device it is the real timer, so the dwell the page reports is the time the radio
+ * spent rather than the sum of what the loop asked for. The render build pins esp_timer_get_time so frames can
+ * be diffed, and a loop that measures time cannot run against a clock that never moves - so in that build the
+ * clock is a fixed step per read, which is deterministic and terminates. Both are clocks; only one is a wall. */
+static uint32_t scan_now(void *p)
+{
+    (void)p;
+#ifdef HB_PIN_TIMER
+    static uint32_t s_tick;
+    s_tick += 1000;
+    return s_tick;
+#else
+    return (uint32_t)(esp_timer_get_time() / 1000);
+#endif
+}
+
 static void task_window(uint32_t ms, void *ctx)
 {
     (void)ctx;
@@ -219,7 +236,7 @@ static void work(void *arg)
      * finished: a stop button that could not stop anything. */
     hb_scanwin_t w;
     const hb_result_t r = hb_scanwin_run(DWELL_MS[s_dwell], 1000u, task_stop, task_window,
-                                         &s_task, &w);
+                                         scan_now, &s_task, &w);
     if (r != HB_OK) HB_LOGW("wifi", "scan loop refused: %s", hb_result_name(r));
     if (w.stopped) HB_LOGI("wifi", "scan stopped after %lu ms of %u", (unsigned long)w.ran_ms,
                            (unsigned)DWELL_MS[s_dwell]);

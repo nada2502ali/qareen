@@ -29,8 +29,15 @@ static bool stop_cb(void *p)
     return c->stop_after && c->calls >= c->stop_after;
 }
 
+/* A16: the clock the loop measures with. The window advances it by what the window really took, which is the
+ * requested milliseconds unless a case says otherwise. */
+static uint32_t s_now;
+static uint32_t s_took_ms;      /* 0 means "took what it asked for" */
+static uint32_t now_cb(void *p) { (void)p; return s_now; }
+
 static void window_cb(uint32_t ms, void *p)
 {
+    s_now += s_took_ms ? s_took_ms : ms;
     ctx_t *c = (ctx_t *)p;
     if (c->windows < 16) c->asked[c->windows] = ms;
     c->windows++;
@@ -40,12 +47,13 @@ static void window_cb(uint32_t ms, void *p)
 int main(void)
 {
     hb_scanwin_t r;
+    s_now = 0;
 
     /* No stop: the whole dwell runs, in whole windows. */
     {
         ctx_t c = { 0 };
         check("a run with no stop returns HB_OK",
-              hb_scanwin_run(6000, 1000, stop_cb, window_cb, &c, &r) == HB_OK);
+              hb_scanwin_run(6000, 1000, stop_cb, window_cb, now_cb, &c, &r) == HB_OK);
         check("six windows of a second cover six seconds", r.windows == 6 && c.windows == 6);
         check("the whole dwell ran", r.ran_ms == 6000);
         check("no stop was reported", !r.stopped);
@@ -56,7 +64,7 @@ int main(void)
         ctx_t c = { 0 };
         c.stop_after = 2;
         check("a stop mid-run returns HB_OK",
-              hb_scanwin_run(6000, 1000, stop_cb, window_cb, &c, &r) == HB_OK);
+              hb_scanwin_run(6000, 1000, stop_cb, window_cb, now_cb, &c, &r) == HB_OK);
         check("a stop after two windows runs two windows", r.windows == 2 && c.windows == 2);
         check("a stop after two windows ran two seconds", r.ran_ms == 2000);
         check("the stop is reported", r.stopped);
@@ -67,7 +75,7 @@ int main(void)
     {
         ctx_t c = { 0 };
         c.stop_after = 0;
-        hb_scanwin_run(6000, 1000, stop_cb, window_cb, &c, &r);
+        hb_scanwin_run(6000, 1000, stop_cb, window_cb, now_cb, &c, &r);
         check("a run with no stop asked runs every window", c.windows == 6);
         ctx_t z = { 0 };
         z.stop_after = 0;
@@ -77,7 +85,7 @@ int main(void)
         ctx_t s = { 0 };
         s.calls = 1;   /* stop_cb with stop_after 1 says yes on the first ask */
         s.stop_after = 1;
-        hb_scanwin_run(6000, 1000, stop_cb, window_cb, &s, &r);
+        hb_scanwin_run(6000, 1000, stop_cb, window_cb, now_cb, &s, &r);
         check("a stop before the first window opens no window", r.windows == 0 && s.windows == 0);
         check("and it ran no time", r.ran_ms == 0);
         check("and it says it was stopped", r.stopped);
@@ -88,7 +96,7 @@ int main(void)
      * never listens past the dwell the operator asked for. */
     {
         ctx_t c = { 0 };
-        hb_scanwin_run(2500, 1000, stop_cb, window_cb, &c, &r);
+        hb_scanwin_run(2500, 1000, stop_cb, window_cb, now_cb, &c, &r);
         check("a remainder dwell runs three windows", r.windows == 3 && c.windows == 3);
         check("the last window is the remainder", c.asked[2] == 500);
         check("and the dwell is exact", r.ran_ms == 2500);
@@ -99,20 +107,34 @@ int main(void)
     {
         ctx_t c = { 0 };
         check("a zero window is refused",
-              hb_scanwin_run(6000, 0, stop_cb, window_cb, &c, &r) == HB_ERR_ARG);
+              hb_scanwin_run(6000, 0, stop_cb, window_cb, now_cb, &c, &r) == HB_ERR_ARG);
         check("and nothing ran", c.windows == 0);
         check("a missing window function is refused",
-              hb_scanwin_run(6000, 1000, stop_cb, NULL, &c, &r) == HB_ERR_ARG);
+              hb_scanwin_run(6000, 1000, stop_cb, NULL, now_cb, &c, &r) == HB_ERR_ARG);
         check("a missing result is refused",
-              hb_scanwin_run(6000, 1000, stop_cb, window_cb, &c, NULL) == HB_ERR_ARG);
+              hb_scanwin_run(6000, 1000, stop_cb, window_cb, now_cb, &c, NULL) == HB_ERR_ARG);
     }
 
     /* A dwell of zero asks once and runs nothing: no window, no stop needed. */
     {
         ctx_t c = { 0 };
-        hb_scanwin_run(0, 1000, stop_cb, window_cb, &c, &r);
+        hb_scanwin_run(0, 1000, stop_cb, window_cb, now_cb, &c, &r);
         check("a zero dwell runs no window", r.windows == 0 && c.windows == 0);
         check("a zero dwell reports no stop", !r.stopped);
+    }
+
+    /* A16: the dwell is the time the scan spent, not the time it asked for. Every window here takes 1500 ms
+     * while asking for 1000, which is what a busy radio does. The loop used to add up the requests, so it
+     * opened ten windows and reported 10000 ms of a dwell that had really taken 15000. */
+    {
+        ctx_t c = { 0 };
+        s_now = 0;
+        s_took_ms = 1500;
+        hb_scanwin_run(10000, 1000, stop_cb, window_cb, now_cb, &c, &r);
+        check("the dwell reported is the time spent, not the time asked for", r.ran_ms == 10500);
+        check("and the loop stops when the time is spent, not when the requests add up",
+              r.windows == 7 && c.windows == 7);
+        s_took_ms = 0;
     }
 
     printf("%d checks, %d failures\n", checks, failures);
