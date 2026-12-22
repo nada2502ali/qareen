@@ -71,6 +71,11 @@ size_t hb_scope_expiry_value(char *out, size_t n);
 // host-order literal compares two differently ordered numbers. The signature now
 // makes the order impossible to get wrong (Q07).
 bool hb_scope_allows(const uint8_t ip[4]);
+// A12: the same question without recording an attempt. hb_scope_allows is the evaluation - it counts a refusal,
+// because a refusal is something that happened to a target. A page that draws the scope's answer for three
+// candidates is not evaluating them, and asking the counting question from a draw made the audit count redraws.
+// Two functions, so the caller says which one it is doing.
+bool hb_scope_contains(const uint8_t ip[4]);
 uint32_t hb_scope_denied(void);         // out-of-scope attempts, shown in the audit log
 const hb_scope_t *hb_scope_current(void);
 hb_result_t hb_scope_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *mask_be);

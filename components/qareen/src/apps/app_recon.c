@@ -10,6 +10,14 @@
 
 static lv_obj_t *s_page;
 static lv_obj_t *s_parent;
+/* A12: what the last press found, and whether there was one. False at first draw, so a page nobody pressed
+ * says nothing about an evaluation that has not happened. */
+static bool s_evald;
+static int s_refused;
+/* The three candidates, once: the rows and the press must be about the same targets, and two copies of a list like
+ * this is how a page comes to evaluate something it did not draw. */
+static const char *const CAND[3] = { "192.168.1.10", "192.168.1.254", "10.0.0.5" };
+static const uint8_t CAND_IP[3][4] = { {192,168,1,10}, {192,168,1,254}, {10,0,0,5} };
 
 static void arm_cb(lv_event_t *e);
 static void check_cb(lv_event_t *e);
@@ -78,12 +86,23 @@ static void page_fill(void)
      * time (Q07). A refused target says why in its own row - "out of scope" is the gate's reason, and a person can
      * check it against the SCOPE row above without leaving the page. */
     {
-        const char *cand[3] = { "192.168.1.10", "192.168.1.254", "10.0.0.5" };
-        const uint8_t ip[3][4] = { {192,168,1,10}, {192,168,1,254}, {10,0,0,5} };
         for (int i = 0; i < 3; i++) {
-            const bool ok = hb_scope_allows(ip[i]);
-            hb_sheet_row(body, cand[i], NULL, ok ? "IN SCOPE" : "OUT OF SCOPE", ok ? HB_C_OK : HB_C_DANGER, false);
+            /* A12: the row draws the scope's answer, which is a question about the scope and not an attempt on a
+             * target. This used to ask hb_scope_allows, which counts a refusal, so every redraw of this page recorded
+             * three attempts - the audit's out-of-scope count measured how often the page was drawn. The press below
+             * is the evaluation, and it asks the counting question. */
+            const bool ok = hb_scope_contains(CAND_IP[i]);
+            hb_sheet_row(body, CAND[i], NULL, ok ? "IN SCOPE" : "OUT OF SCOPE", ok ? HB_C_OK : HB_C_DANGER, false);
         }
+    }
+
+    /* A12: what the last press found. Absent until there is one - a page that has not evaluated anything does not say
+     * it has, and the row is the answer to the press rather than a second copy of the three rows above it. */
+    if (s_evald) {
+        char val[32];
+        snprintf(val, sizeof val, "%d of 3 refused", s_refused);
+        hb_sheet_row(body, "EVALUATED", "The last press, against the scope", val,
+                     s_refused ? HB_C_WARN : HB_C_OK, false);
     }
 
     /* The action is a row, the shape the sheet uses for a press (the settings page's CAPABILITIES row is the same
@@ -114,7 +133,18 @@ static void page_fill(void)
     }
 }
 
-static void check_cb(lv_event_t *e) { (void)e; page_fill(); }
+/* A12: the press is the evaluation. Each candidate is put to the gate that counts a refusal, and the page redraws
+ * with what the press found - so the number in the audit is the number of targets someone asked about. */
+static void check_cb(lv_event_t *e)
+{
+    (void)e;
+    int refused = 0;
+    for (int i = 0; i < 3; i++) if (!hb_scope_allows(CAND_IP[i])) refused++;
+    s_evald = true;
+    s_refused = refused;
+    HB_LOGI("recon", "evaluated 3 candidates, %d refused", refused);
+    page_fill();
+}
 
 static void arm_cb(lv_event_t *e)
 {

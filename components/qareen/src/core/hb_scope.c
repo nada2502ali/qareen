@@ -362,6 +362,15 @@ const char *hb_scope_mode_str(void)
     return s_scope.token_installed ? hb_token_mode_name(s_scope.monotonic_only) : "none";
 }
 
+bool hb_scope_contains(const uint8_t ip[4])
+{
+    if (!ip) return false;
+    uint32_t ip_be;
+    memcpy(&ip_be, ip, sizeof ip_be);
+    if (!hb_scope_confirmed()) return false;
+    return (ip_be & s_scope.mask_be) == s_scope.net_be;
+}
+
 bool hb_scope_allows(const uint8_t ip[4])
 {
     if (!ip) return false;

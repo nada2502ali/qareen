@@ -1955,7 +1955,11 @@ static const char *app_fixture(const char *id)
         if (getenv("HB_FILES_UNREADABLE")) {
             snprintf(path, sizeof path, "%s/ghost-entry.pcap", root);
             remove(path);
-            symlink("/tmp/hb-scene-storage/absent-entry.pcap", path);
+            /* A card that refuses the link leaves the readable fixture, which is what the frame drew before the
+             * knob existed: the check then fails on the missing count rather than on a fixture that did not build. */
+            if (symlink("/tmp/hb-scene-storage/absent-entry.pcap", path) != 0) {
+                HB_LOGI("files", "the fixture could not make the unreadable entry");
+            }
         }
     }
     return NULL;

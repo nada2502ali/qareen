@@ -160,6 +160,23 @@ int main(void)
     check("and the scope is confirmed", hb_scope_confirmed());
     const hb_scope_t *sc = hb_scope_current();
     check("and the scope carries the token's own target", sc && strcmp(sc->cidr, "192.168.1.0/24") == 0);
+
+    /* A12: the draw asks the scope, the evaluation asks the gate. app_recon's rows called hb_scope_allows for three
+     * candidates on every redraw, and that function counts a refusal - so the audit's out-of-scope number was the
+     * number of times the page was drawn. The two questions are separate now, and this is the whole difference: one
+     * moves the count, the other does not. */
+    {
+        static const uint8_t in[4] = { 192, 168, 1, 10 };
+        static const uint8_t out[4] = { 10, 0, 0, 5 };
+        const uint32_t d0 = hb_scope_denied();
+        check("the scope answers for an address inside it", hb_scope_contains(in));
+        check("and for one outside it", !hb_scope_contains(out));
+        check("and neither answer is an attempt", hb_scope_denied() == d0);
+        check("the evaluation refuses the one outside", !hb_scope_allows(out));
+        check("and the refusal is counted", hb_scope_denied() == d0 + 1);
+        check("the evaluation allows the one inside", hb_scope_allows(in));
+        check("and an allowed target is not a refusal", hb_scope_denied() == d0 + 1);
+    }
     hb_scope_end();
 
     /* 2. One byte of the signature changed. */
