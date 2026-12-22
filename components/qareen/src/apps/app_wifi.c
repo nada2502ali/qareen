@@ -53,6 +53,12 @@ static uint8_t s_chan[13];
  * to the position it had in a scan that has since been re-sorted. */
 static hb_wifi_ap_t s_view[24];
 static size_t s_view_n;
+/* A7: how many access points the scan found, from the HAL, before the filter and the 24-row table. s_view_n is how many
+ * of them the page is drawing; the two are the same number only when nothing was filtered and nothing was cut. */
+static size_t s_found;
+/* A7: every window's read came back HB_OK. The scan's time belongs to the last scan that finished, not to the last
+ * attempt: a timed-out read leaves the previous table in place, and re-dating it says the old list is fresh. */
+static bool s_scan_ok;
 /* Q853: when the table behind s_view was filled, in lv_tick milliseconds, 0 for never. The row that prints the count
  * has to print when the count was taken - "6 found" on a page whose last scan was refused is a number with no time on
  * it, and a person reads it as a fresh one. Read from the scan that filled the table, never from the clock at draw
@@ -177,7 +183,7 @@ static void task_window(uint32_t ms, void *ctx)
 {
     (void)ctx;
     size_t n = 0;
-    hb_hal_wifi_scan(ms, &n);
+    if (hb_hal_wifi_scan(ms, &n) != HB_OK) s_scan_ok = false;
 }
 
 /* Q400: a task that ended is not a task that crashed. Asked on the way out, and it reads the
@@ -192,6 +198,7 @@ static void work(void *arg)
 {
     (void)arg;
     s_completed = false;
+    s_scan_ok = true;
     /* The audit of 18 Dec: the arbiter's way back. A lease in this app's name that is still live here belongs to a
      * run that is over - this worker has not asked for one yet, and a second worker of this app cannot exist
      * because hb_task_start refuses while the first is running. Without this the next run nested a second slot on
@@ -251,8 +258,12 @@ static void work(void *arg)
     s_busy = false;
     s_completed = true;
     /* The scan that filled the table, recorded where the table was filled. A refused start returns above this line and
-     * leaves the time of the last scan that did run, which is the honest answer to "how old is this count". */
-    s_scan_at = lv_tick_get();
+     * leaves the time of the last scan that did run, which is the honest answer to "how old is this count".
+     *
+     * A7: and a scan whose reads failed did not fill it either. A timed-out window leaves the previous table in place,
+     * so re-dating here printed the old list as fresh - the age said "0s" about a scan that had just failed. A stop is
+     * the same: the operator ended it, so what is on the page is still the last scan that finished. */
+    if (s_scan_ok && !w.stopped) s_scan_at = lv_tick_get();
 }
 
 // Sort and filter are applied to a copy, so the scan result keeps its own order
@@ -277,6 +288,9 @@ static void refresh(void)
 
     hb_wifi_ap_t aps[24];
     size_t n = hb_hal_wifi_results(aps, 24);
+    /* A7: what the scan found, before the table's 24 rows and before the filter. */
+    s_found = hb_hal_wifi_found();
+    if (s_found < n) s_found = n;
     s_view_n = 0;
     for (size_t i = 0; i < n && s_view_n < 24; i++) if (keep(&aps[i])) s_view[s_view_n++] = aps[i];
     qsort(s_view, s_view_n, sizeof s_view[0], cmp);
@@ -312,9 +326,16 @@ static void refresh(void)
         snprintf(s_results, sizeof s_results, "no scan yet");
     } else {
         const uint32_t age_s = (uint32_t)((lv_tick_get() - s_scan_at) / 1000u);
-        if (age_s < 60u) snprintf(s_results, sizeof s_results, "%u found %us", (unsigned)s_view_n, (unsigned)age_s);
-        else if (age_s < 3600u) snprintf(s_results, sizeof s_results, "%u found %um", (unsigned)s_view_n, (unsigned)(age_s / 60u));
-        else snprintf(s_results, sizeof s_results, "%u found %uh", (unsigned)s_view_n, (unsigned)(age_s / 3600u));
+        /* A7: the row said "6 found" about the six rows it drew, which is the same number only when nothing was
+         * filtered and nothing was cut. When the two differ the row says both, because "24 found" over a scan of 30
+         * is the page reporting its own table as the world. */
+        const char *unit = age_s < 60u ? "s" : (age_s < 3600u ? "m" : "h");
+        const unsigned age = age_s < 60u ? (unsigned)age_s : (age_s < 3600u ? (unsigned)(age_s / 60u) : (unsigned)(age_s / 3600u));
+        if (s_found > s_view_n) {
+            snprintf(s_results, sizeof s_results, "%u shown of %u %u%s", (unsigned)s_view_n, (unsigned)s_found, age, unit);
+        } else {
+            snprintf(s_results, sizeof s_results, "%u found %u%s", (unsigned)s_view_n, age, unit);
+        }
     }
     if (s_page) page_fill();
     else if (s_opt) page_fill_opt();
@@ -638,8 +659,16 @@ static void page_fill(void)
      * up, and a list with no word on it was the one gap the five hand-drawn pages all had. */
     hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", state_word(), df);
     char sect[40];
-    snprintf(sect, sizeof sect, "%s - %u NETWORK%s", s_sort == 0 ? "STRONGEST FIRST" : s_sort == 1 ? "A TO Z" : "BY CHANNEL",
-             (unsigned)s_view_n, s_view_n == 1 ? "" : "S");
+    /* A7: the header counts the rows it heads, and when the scan found more than the table holds the header says both -
+     * "24 OF 30 NETWORKS" - because a list of 24 that calls itself 24 networks is the page reporting its own table as
+     * the world. */
+    if (s_found > s_view_n) {
+        snprintf(sect, sizeof sect, "%s - %u OF %u", s_sort == 0 ? "STRONGEST FIRST" : s_sort == 1 ? "A TO Z" : "BY CHANNEL",
+                 (unsigned)s_view_n, (unsigned)s_found);
+    } else {
+        snprintf(sect, sizeof sect, "%s - %u NETWORK%s", s_sort == 0 ? "STRONGEST FIRST" : s_sort == 1 ? "A TO Z" : "BY CHANNEL",
+                 (unsigned)s_view_n, s_view_n == 1 ? "" : "S");
+    }
     lv_obj_t *sl = hb_label(s_page, sect, HB_C_BLUE, df);
     const int16_t sect_y = (int16_t)(head_h + 4);
     lv_obj_set_pos(sl, M, sect_y);

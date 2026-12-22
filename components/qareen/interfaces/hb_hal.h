@@ -260,6 +260,10 @@ hb_result_t hb_hal_radio_wifi_start(const hb_lease_t *lease);
 hb_result_t hb_hal_radio_wifi_stop(const hb_lease_t *lease);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
+/* A7: how many access points the last completed scan found, before any cap or filter. hb_hal_wifi_results answers how
+ * many it could hand over, which is the smaller number when the table holds more than the caller asked for - and the
+ * page printed that as "found", so a scan of 30 networks over a 24-row table said 24 found. */
+size_t hb_hal_wifi_found(void);
 // Passive monitoring: frames go to the callback, nothing is transmitted. The callback carries the frame's own
 // channel, read from the radio's per-frame metadata: a monitor that hops cannot tell which dwell a frame arrived
 // on from its own state, because the receiver has moved on by the time the callback runs.

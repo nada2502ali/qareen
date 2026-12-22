@@ -85,9 +85,40 @@ int hb_hal_strip_reserve_px(void)
     const char *v = getenv("HB_STRIP_SQUEEZE");
     return v ? atoi(v) : 0;
 }
+/* A7: the fixture could only ever hold six access points, so a page that printed the rows it drew as the number it
+ * found was never contradicted - six is under the table's 24. HB_FAKE_APS_N asks for a table larger than the page can
+ * hand over, which is the state a scan in a city reaches and the only state where "found" and "shown" differ. */
+static size_t host_fake_ap_count(void)
+{
+    if (!getenv("HB_FAKE_APS") || !s_fake_scanned) return 0;
+    const char *v = getenv("HB_FAKE_APS_N");
+    if (v && v[0]) {
+        const int n = atoi(v);
+        if (n > 0 && n <= 64) return (size_t)n;
+    }
+    return 6;
+}
+
+size_t hb_hal_wifi_found(void) { return host_fake_ap_count(); }
+
 size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
 {
     if (!o || !m || !getenv("HB_FAKE_APS") || !s_fake_scanned) return 0;
+    const size_t asked = host_fake_ap_count();
+    if (asked > 6) {
+        size_t n = asked > m ? m : asked;
+        s_fake_tick++;
+        for (size_t i = 0; i < n; i++) {
+            memset(&o[i], 0, sizeof o[i]);
+            snprintf(o[i].ssid, sizeof o[i].ssid, "net-%02u", (unsigned)(i + 1));
+            o[i].channel = (uint8_t)(1 + (i % 13));
+            o[i].auth = (uint8_t)(i % 2 ? 3 : 0);
+            o[i].rssi = (int8_t)(-40 - (int)(i % 50));
+            o[i].bssid[0] = 0x02;
+            o[i].bssid[5] = (uint8_t)(0x40 + i);
+        }
+        return n;
+    }
     static const struct { const char *ssid; uint8_t ch, auth; int8_t rssi; } F[] = {
         /* One network named in Arabic, because that is what a scan looks like in most of the world and because the
          * frame that proves the shaping has to come from the product's own list rather than a demo label. The bytes are
