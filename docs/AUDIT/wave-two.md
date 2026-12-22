@@ -33,6 +33,13 @@ in the arithmetic or the prose: a generated line said 32 claims with four bucket
 one commit after the register had 32, and the file a reader opens to understand the register listed three decisions
 against an enum of five.
 
+**A test asserting its own assumption as the product's limit.** The fuzz harness trapped on `pairwise_count > 4 ||
+akm_count > 8` - the fixture's numbers, written as if the parser's bounds - so a correct parse of a legal frame
+killed the fuzzer and the gate went red naming a defect that was in the assertion. The same shape as the proof whose
+`refused_by_register` counted only HB_DEC_REFUSED while the gate refuses HB_DEC_ABSENT as well: cbmc answered with a
+counterexample on C13 and the counterexample was the model's. Four instruments in one day, all of them the same
+mistake - the check carrying a copy of what it was checking, and the copy being narrower than the thing.
+
 **A verdict read as a note.** The sixth class, and the only one that is about the person reading the gates rather than
 the gate. `check_callers` printed two failure lines after a list of orphans, the reader took them for the gate's own
 notes because that is where a note would sit, and reported green - twice, on two commits. The gate had said what it
