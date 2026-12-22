@@ -12,7 +12,13 @@ int main(void)
 
     const char *cid = hb_gate_effect_claim(e);
     const hb_claim_t *cl = cid ? hb_claim_by_id(cid) : NULL;
-    const int refused_by_register = (cl != NULL) && (cl->decision == HB_DEC_REFUSED);
+    /* A row whose code is absent refuses exactly as a refused row does (hb_gate.h, hb_gate_eval's register block),
+     * and this proof counted only HB_DEC_REFUSED - so on 2026-12-22 it found a counterexample on C13, "SUB-GHZ
+     * TRANSMIT", whose decision is HB_DEC_ABSENT: the gate answered REFUSED_REGISTER where the proof's own guard had
+     * decided the row was not refused and demanded REFUSED_AUTHORITY. The gate was right and the model was narrow.
+     * Both decisions are the register's refusal, so both are in the predicate. */
+    const int refused_by_register = (cl != NULL) &&
+        (cl->decision == HB_DEC_REFUSED || cl->decision == HB_DEC_ABSENT);
     const uint32_t accepted = hb_gate_effect_authorities(e);
 
     hb_gate_inputs_t in;

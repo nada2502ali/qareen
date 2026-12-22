@@ -82,11 +82,17 @@ import sys
 p = sys.argv[1]
 s = open(p).read()
 block = "        if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;\n"
-reg = "    if (cl && cl->decision == HB_DEC_REFUSED) return HB_GATE_REFUSED_REGISTER;\n"
+# The register refusal grew a second decision: a row whose code is absent refuses exactly as a refused row does
+# (hb_gate.h), and the two-line shape below is what the header has had since. This plant kept the one-line form and
+# has been asserting since that landed - the plant is the thing that broke, not the proof, and a plant that cannot
+# find its subject must say so rather than pass.
+reg = ("    if (cl && (cl->decision == HB_DEC_REFUSED || cl->decision == HB_DEC_ABSENT))\n"
+       "        return HB_GATE_REFUSED_REGISTER;\n")
 assert block in s, "the authority check is not where this plant expects it"
 assert reg in s, "the register refusal is not where this plant expects it"
 s = s.replace(block, "", 1)
 s = s.replace(reg, block + reg, 1)
+assert reg in s, "the register refusal was not moved, so this plant proves nothing"
 open(p, "w").write(s)
 PY2
 must_change "authority check moved before the register"
