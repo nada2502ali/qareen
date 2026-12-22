@@ -184,11 +184,13 @@ static uint32_t scan_now(void *p)
 #endif
 }
 
-static void task_window(uint32_t ms, void *ctx)
+static hb_result_t task_window(uint32_t ms, void *ctx)
 {
     (void)ctx;
     size_t n = 0;
-    if (hb_hal_wifi_scan(ms, &n) != HB_OK) s_scan_ok = false;
+    const hb_result_t r = hb_hal_wifi_scan(ms, &n);
+    if (r != HB_OK) s_scan_ok = false;
+    return r;
 }
 
 /* Q400: a task that ended is not a task that crashed. Asked on the way out, and it reads the
@@ -250,6 +252,7 @@ static void work(void *arg)
     const hb_result_t r = hb_scanwin_run(DWELL_MS[s_dwell], 1000u, task_stop, task_window,
                                          scan_now, &s_task, &w);
     if (r != HB_OK) HB_LOGW("wifi", "scan loop refused: %s", hb_result_name(r));
+    if (w.failed != HB_OK) HB_LOGW("wifi", "scan window refused: %s - the dwell ends here", hb_result_name(w.failed));
     if (w.stopped) HB_LOGI("wifi", "scan stopped after %lu ms of %u", (unsigned long)w.ran_ms,
                            (unsigned)DWELL_MS[s_dwell]);
     /* The worker is the only releaser. The stop button used to release the lease from the UI thread

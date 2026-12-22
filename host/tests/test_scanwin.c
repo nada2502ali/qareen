@@ -35,13 +35,18 @@ static uint32_t s_now;
 static uint32_t s_took_ms;      /* 0 means "took what it asked for" */
 static uint32_t now_cb(void *p) { (void)p; return s_now; }
 
-static void window_cb(uint32_t ms, void *p)
+/* N6: a window answers what it found. s_fail_on is the call number that refuses (1-based), and a refused window is the
+ * state that made the old loop spin: the driver answers instantly, the dwell is measured, and the clock does not move. */
+static unsigned s_fail_on;
+static hb_result_t window_cb(uint32_t ms, void *p)
 {
-    s_now += s_took_ms ? s_took_ms : ms;
     ctx_t *c = (ctx_t *)p;
+    c->calls++;
+    if (s_fail_on && c->calls == s_fail_on) return HB_ERR;
+    s_now += s_took_ms ? s_took_ms : ms;
     if (c->windows < 16) c->asked[c->windows] = ms;
     c->windows++;
-    c->calls++;
+    return HB_OK;
 }
 
 int main(void)
@@ -135,6 +140,21 @@ int main(void)
         check("and the loop stops when the time is spent, not when the requests add up",
               r.windows == 7 && c.windows == 7);
         s_took_ms = 0;
+    }
+
+    /* N6: a scan that fails to start ends the dwell on the first refusal. Before this, the loop re-entered for the
+     * whole dwell - and because the dwell is measured and a refused window returns instantly, that was an unbounded
+     * number of calls against a driver that had just said no. */
+    {
+        ctx_t c = {0};
+        hb_scanwin_t r = {0};
+        s_now = 0; s_took_ms = 0; s_fail_on = 1;
+        check("a window that refuses still returns a finished loop",
+              hb_scanwin_run(6000, 1000, stop_cb, window_cb, now_cb, &c, &r) == HB_OK);
+        check("one call was made, not the whole dwell's worth", c.calls == 1);
+        check("the refused window is the only one opened", r.windows == 1);
+        check("the refusal is reported to the caller", r.failed == HB_ERR);
+        s_fail_on = 0;
     }
 
     printf("%d checks, %d failures\n", checks, failures);
