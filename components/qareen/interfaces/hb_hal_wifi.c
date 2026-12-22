@@ -21,6 +21,8 @@
 static bool s_init;
 static hb_wifi_ap_t s_aps[MAX_AP];
 static size_t s_naps;
+/* N2: how many access points the last scan found, before the table's cap - the number hb_hal_wifi_found() answers. */
+static size_t s_found;
 static SemaphoreHandle_t s_lock;
 static SemaphoreHandle_t s_done;
 static volatile bool s_scan_done;
@@ -169,9 +171,14 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
 
     uint16_t n = 0;
     if (esp_wifi_scan_get_ap_num(&n) != ESP_OK || n == 0) {
-        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { s_naps = 0; xSemaphoreGive(s_lock); }
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { s_naps = 0; s_found = 0; xSemaphoreGive(s_lock); }
         return HB_OK;
     }
+    /* N2: the count the scan found, before the table's cap. hb_hal_wifi_found() answered with s_naps, which is how
+     * many rows the table holds - so a scan of 30 in a city reported 24 found, and the page that says "24 shown of 30"
+     * could never say it on a device. The header has always promised the pre-cap number; this is the line that makes
+     * it true. */
+    const size_t found = n;
     if (n > MAX_AP) n = MAX_AP;
     wifi_ap_record_t *recs = calloc(n, sizeof(wifi_ap_record_t));
     if (!recs) return HB_ERR_NOMEM;
@@ -181,7 +188,7 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
          * caller that ignores the code is exactly the one that would draw the previous scan - the numbers would be
          * right and the list would be a lie, and the page would say the radio saw something it did not. */
         free(recs);
-        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { s_naps = 0; xSemaphoreGive(s_lock); }
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { s_naps = 0; s_found = 0; xSemaphoreGive(s_lock); }
         if (count) *count = 0;
         return HB_ERR;
     }
@@ -196,6 +203,7 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
             memcpy(s_aps[i].bssid, recs[i].bssid, 6);
         }
         s_naps = got;
+        s_found = found;
         xSemaphoreGive(s_lock);
     }
     free(recs);
@@ -210,7 +218,7 @@ size_t hb_hal_wifi_found(void)
 {
     lock_init();
     size_t n = 0;
-    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { n = s_naps; xSemaphoreGive(s_lock); }
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) == pdTRUE) { n = s_found; xSemaphoreGive(s_lock); }
     return n;
 }
 
