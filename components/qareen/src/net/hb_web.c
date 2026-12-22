@@ -283,20 +283,28 @@ static esp_err_t put_file(httpd_req_t *r)
          * chain unable to write the record of what it did - the one writer that must not
          * fail. So the upload is refused while free space is inside the evidence reserve plus
          * the size of this request. */
-        uint32_t used_kb = 0, total_kb = 0;
-        if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
-            const uint32_t free_kb = total_kb - used_kb;
-            const uint32_t need_kb = (uint32_t)((r->content_len + 1023u) / 1024u) + HB_EVIDENCE_RESERVE_KB;
-            if (free_kb < need_kb) {
-                char msg[128];
+        uint32_t used_kb = 0, total_kb = 0, free_kb = 0;
+        const hb_result_t ur = hb_hal_storage_usage(&used_kb, &total_kb);
+        const uint32_t need_kb = (uint32_t)((r->content_len + 1023u) / 1024u) + HB_EVIDENCE_RESERVE_KB;
+        /* A8: the guard used to be the condition above it - `== HB_OK && total > used` - so a volume the HAL could not
+         * measure skipped the reserve entirely, and the upload that the reserve exists to refuse was the one that got
+         * in. A card nobody can measure is not a card with room; the decision is in hb_store_room, where the log's own
+         * answer lives too, so the two cannot drift apart again. */
+        const hb_room_t room = hb_store_room(ur, used_kb, total_kb, need_kb, &free_kb);
+        if (room != HB_ROOM_OK) {
+            char msg[128];
+            if (room == HB_ROOM_UNMEASURED) {
+                snprintf(msg, sizeof msg, "upload refused: the free space on the card could not be measured, "
+                         "and the evidence chain keeps %u KB", (unsigned)HB_EVIDENCE_RESERVE_KB);
+            } else {
                 snprintf(msg, sizeof msg, "upload refused: %u KB free, this needs %u KB and the "
                          "evidence chain keeps %u KB", (unsigned)free_kb, (unsigned)need_kb,
                          (unsigned)HB_EVIDENCE_RESERVE_KB);
-                httpd_resp_set_status(r, "507 Insufficient Storage");
-                httpd_resp_sendstr(r, msg);
-                HB_LOGW("web", "%s", msg);
-                return ESP_OK;
             }
+            httpd_resp_set_status(r, "507 Insufficient Storage");
+            httpd_resp_sendstr(r, msg);
+            HB_LOGW("web", "%s", msg);
+            return ESP_OK;
         }
     }
     char dir[128], path[256];

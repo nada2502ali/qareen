@@ -53,6 +53,28 @@ int main(void)
     check("a NUL ends the name, so nothing after it is carried",
           strlen("a\0/../b") == 1 && hb_store_name_ok("a\0/../b"));
 
+    /* A8: is there room, and was the volume measurable at all. The web upload's reserve guard used to sit inside
+     * `usage == HB_OK && total > used`, so a volume the HAL could not measure skipped it - the one failure the reserve
+     * exists to prevent, reached by the failure of the measurement. "I could not measure it" is not "there is room". */
+    {
+        uint32_t free_kb = 1234;
+        check("an unmeasurable volume is not a volume with room",
+              hb_store_room(HB_ERR, 0, 0, 64, &free_kb) == HB_ROOM_UNMEASURED);
+        check("and it does not hand back a free-space figure", free_kb == 0);
+        free_kb = 1234;
+        check("a volume that reports no size is unmeasured too",
+              hb_store_room(HB_OK, 3900, 0, 64, &free_kb) == HB_ROOM_UNMEASURED);
+        check("a volume whose used is the whole card is unmeasured",
+              hb_store_room(HB_OK, 3900, 3900, 64, &free_kb) == HB_ROOM_UNMEASURED);
+        free_kb = 0;
+        check("a measured volume inside the reserve is short",
+              hb_store_room(HB_OK, 3840, 3900, 64, &free_kb) == HB_ROOM_SHORT);
+        check("and it says how much is free", free_kb == 60);
+        check("a measured volume with room is room",
+              hb_store_room(HB_OK, 3000, 3900, 64, &free_kb) == HB_ROOM_OK);
+        check("and it says how much is free", free_kb == 900);
+    }
+
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

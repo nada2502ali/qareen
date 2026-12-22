@@ -93,6 +93,16 @@ hb_result_t hb_cap_decode(const uint8_t *in, size_t len, hb_capture_t *out)
     return HB_OK;
 }
 
+hb_room_t hb_store_room(hb_result_t usage, uint32_t used_kb, uint32_t total_kb, uint32_t need_kb,
+                        uint32_t *free_kb)
+{
+    if (free_kb) *free_kb = 0;
+    if (usage != HB_OK || total_kb <= used_kb) return HB_ROOM_UNMEASURED;
+    const uint32_t free = total_kb - used_kb;
+    if (free_kb) *free_kb = free;
+    return free < need_kb ? HB_ROOM_SHORT : HB_ROOM_OK;
+}
+
 bool hb_store_name_ok(const char *n)
 {
     if (!n) return false;

@@ -62,6 +62,26 @@ const char *hb_cap_kind_dir(hb_cap_kind_t kind);
 // not "." or "..". It lived as a static in hb_web.c, so the only thing standing between a
 // permanent bearer token and the evidence chain, the store or the manifest was code no
 // test could call (Q124 closed's neighbour).
+/* A8: is there room for this write, and was the volume measurable at all.
+ *
+ * The defect this exists for: the web upload's evidence-reserve guard was written as
+ * `if (hb_hal_storage_usage(...) == HB_OK && total > used) { ...refuse if short... }`, so a volume the HAL could not
+ * measure skipped the guard entirely - the one failure the reserve exists to prevent, reached by the failure of the
+ * measurement rather than by a full card. hb_log.c already answers this the other way round ("a volume that cannot be
+ * measured is not a volume with room"), and the decision belongs in one place so the two cannot drift again.
+ *
+ * The callers are allowed to answer differently to HB_ROOM_UNMEASURED and both are right: the web upload refuses
+ * (someone else's file must not take the reserve), while the evidence writer proceeds (the record of what the device
+ * did matters more than the reserve, and refusing it would lose the record instead of protecting it). What is not
+ * allowed is for either to treat "I could not measure it" as "there is room". */
+typedef enum {
+    HB_ROOM_OK = 0,          /* measured, and there is room */
+    HB_ROOM_UNMEASURED = 1,  /* the volume could not be measured: not a volume with room */
+    HB_ROOM_SHORT = 2        /* measured, and free space is below what this write needs */
+} hb_room_t;
+
+hb_room_t hb_store_room(hb_result_t usage, uint32_t used_kb, uint32_t total_kb, uint32_t need_kb,
+                        uint32_t *free_kb);
 bool hb_store_name_ok(const char *name);
 
 // fsync the directory that holds `path`, so a rename that put it there survives a power
