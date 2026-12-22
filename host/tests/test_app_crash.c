@@ -72,6 +72,13 @@ static void owned_exited(hb_task_t *t, void *ctx)
     if (!t->cancel) hb_app_note_crash("owner");
 }
 
+static hb_result_t bad_start(void) { return HB_ERR_STATE; }
+static void bad_exited(hb_task_t *t, void *ctx)
+{
+    (void)ctx;
+    if (!t->cancel) hb_app_note_crash("badstart");
+}
+
 int main(void)
 {
     static const hb_app_t APP = {
@@ -129,6 +136,23 @@ int main(void)
         check("and the restart's start hook got a task, rather than HB_ERR_STATE from the one still finishing",
               s_owned_start_result == HB_OK);
         hb_task_finish(&s_owned);
+    }
+
+    /* A11: a restart that is refused is not a restart. An app whose start hook fails came back from one crash
+     * reading STOPPED - "the app is not running" - while the log said it had been restarted, so a device with an
+     * app that could not come back looked like one that had. */
+    {
+        static const hb_app_t BAD = {
+            .id = "badstart", .name = "Bad start", .summary = "test", .cat = HB_CAT_LAB,
+            .perms = 0, .icon = "wifi", .start = bad_start,
+        };
+        hb_app_register(&BAD);
+        hb_rtos_reset();
+        hb_task_set_exit(&s_task, bad_exited, NULL);
+        hb_task_start(&s_task, "t", body_returns, NULL, 2048, 4);
+        hb_rtos_pump(4);
+        check("a refused restart leaves the app failed, not stopped",
+              hb_app_state("badstart") == HB_APP_FAILED);
     }
 
     printf("%d checks, %d failures\n", checks, failures);

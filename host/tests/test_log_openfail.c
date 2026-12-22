@@ -9,8 +9,8 @@
 // file's path is a directory, so every open fails, and the suite asserts what the page says - the word the page draws,
 // read from the same function the page draws it from.
 //
-// What it cannot reach: a card that fails to mount at all, which is a different state (the page says "no room" there
-// and this suite does not put the volume in it).
+// A17 adds the case this suite used to name as out of its reach: the stub can make the volume measurement fail, so
+// "the page says no room" and "the page cannot measure the volume" are now two assertions and two words.
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -76,6 +76,18 @@ int main(void)
     check("the page says on", strcmp(hb_log_state_word(), "on") == 0);
     check("the ring carries the recovery once", ring_lines_with("written again") == 1);
     check("the failure count survives the recovery", hb_log_open_failures() >= 1);
+
+    /* A17: the page's word for a card that stopped taking lines named "no room" for two different facts - a
+     * volume it measured and found full, and a volume it could not measure at all. The header of this suite said
+     * the unmeasured case was out of its reach; it is in reach now, because the stub can make the measurement
+     * fail. A person can act on a full card and can only check the card on an unmeasurable one. */
+    {
+        extern void stub_storage_usage_rc(hb_result_t rc);
+        stub_storage_usage_rc(HB_ERR);
+        for (int i = 0; i < 33; i++) HB_LOGI("test", "a line while the volume cannot be measured");
+        check("an unmeasurable volume is its own word", strcmp(hb_log_state_word(), "unmeasured") == 0);
+        check("and it is not called no room", strcmp(hb_log_state_word(), "no room") != 0);
+    }
 
     printf("test_log_openfail: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;

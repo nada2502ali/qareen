@@ -49,6 +49,10 @@ static FILE *s_file;
 /* Q272 closed: the volume is inside the evidence reserve. A flag, consulted before the file is opened, because the
  * stop used to be a closed handle that the next write reopened. */
 static bool s_blocked;
+/* A17: why the log stopped writing to the card. The page's word answered "no room" for two different facts - a
+ * volume it measured and found full, and a volume it could not measure at all - and a person can act on the
+ * first and can only check the card on the second. */
+static int s_blocked_why;   /* 0 none, 1 unmeasurable, 2 no room */
 
 /* Declared before the rotation, which is the first caller: the rotation runs under s_lock, so it pushes the ring
  * through the lockless path rather than through hb_log_write() (Q275). */
@@ -120,7 +124,8 @@ void hb_log_init(void)
      * product's one claim - that it records what happened and can show it later. A default that loses evidence is not
      * a preference with a setting in front of it. */
     s_persist = hb_config_get_i32("log_persist", 1) != 0;
-    s_blocked = false;   /* a fresh init is a fresh state: the flag survived a re-init and the next section
+    s_blocked = false;
+    s_blocked_why = 0;   /* a fresh init is a fresh state: the flag survived a re-init and the next section
                           * started blocked for a reason that belonged to the section before it */
     /* Q557: the same rule as the line above, applied to the rest of the state it names. These four survived a
      * re-init: a failed open from the section before made the next section start "the log file could not be
@@ -177,6 +182,12 @@ const char *hb_log_state_word(void)
 {
     if (!hb_log_persist_enabled()) return "off";
     if (hb_log_persisting()) return "on";
+    /* A17: the two reasons a card stops taking lines are two words, because they ask the person for two
+     * different things - one is a full card, the other is a card the device cannot measure. They are read
+     * before the open-failure count, because that count is history: a file that failed to open once and opens
+     * now would otherwise mask why the log is stopped today. */
+    if (s_blocked_why == 1) return "unmeasured";
+    if (s_blocked_why == 2) return "no room";
     if (hb_log_open_failures()) return "no file";
     return "no room";
 }
@@ -211,6 +222,7 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                  * floor plus hysteresis. */
                 if (!s_blocked) {
                     s_blocked = true;
+                    s_blocked_why = 1;
                     ring_push_locked(HB_LOG_WARN, "log",
                                      ur != HB_OK ? "the volume cannot be measured: the log stopped writing to the card"
                                                  : "no free space reported: the log stopped writing to the card");
@@ -221,10 +233,12 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                  * act on. The ring is where the page reads; the card may be exactly what is full. */
                 if (!s_blocked && free_kb < HB_LOG_MIN_FREE_KB) {
                     s_blocked = true;
+                    s_blocked_why = 2;
                     ring_push_locked(HB_LOG_WARN, "log",
                                      "storage under 512 KB free: the log stopped writing to the card");
                 } else if (s_blocked && free_kb >= HB_LOG_MIN_FREE_KB + HB_LOG_HYST_KB) {
                     s_blocked = false;
+                    s_blocked_why = 0;
                     ring_push_locked(HB_LOG_INFO, "log",
                                      "storage above 576 KB free: the log is writing to the card again");
                 }

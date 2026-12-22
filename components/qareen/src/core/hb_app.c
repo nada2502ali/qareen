@@ -266,9 +266,18 @@ void hb_app_note_crash(const char *id)
     // Restart once. A second crash leaves it stopped and visible; an app that
     // was capturing is never restarted silently.
     if (s->crashes < 2) {
+        /* A11: the restart is a launch like any other and it can be refused - a needs_confirm app whose arm was
+         * spent, a gate that says no, a start hook that fails. The log said "restarting once" whatever happened,
+         * so a device with an app that could not come back read as one that had, and the app sat STOPPED rather
+         * than FAILED. The result is read now and the state follows it. */
         s->state = HB_APP_STOPPED;
-        HB_LOGW("app", "%s crashed, restarting once", id);
-        hb_app_launch(id);
+        const hb_result_t r = hb_app_launch(id);
+        if (r == HB_OK) {
+            HB_LOGW("app", "%s crashed, restarted once", id);
+        } else {
+            s->state = HB_APP_FAILED;
+            HB_LOGE("app", "%s crashed and the restart was refused (%s), left failed", id, hb_result_name(r));
+        }
     } else {
         s->state = HB_APP_FAILED;
         HB_LOGE("app", "%s failed twice, left stopped", id);
