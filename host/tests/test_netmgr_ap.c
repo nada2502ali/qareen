@@ -21,6 +21,9 @@
 #include "hb_types.h"
 #include "esp_wifi.h"
 
+/* N1: hb_netmgr.c prints the gate's own decision at a refusal; this suite drives the AP without a gate. */
+const char *hb_hal_radio_refusal(void) { return "refused: stubbed"; }
+int hb_hal_radio_refusal_decision(void) { return 0; }
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
 {

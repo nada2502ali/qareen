@@ -87,6 +87,10 @@ const char *hb_scope_last_refusal(void) { return "not a token"; }
 const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
 uint32_t hb_scope_token_effects(void) { return 0; }
 uint32_t hb_perm_granted(void) { return 0; }
+/* N1: hb_console.c resolves a permission name before it writes the grant, and this suite stubs the store. */
+bool hb_perm_from_name(const char *n, uint32_t *o) { (void)n; (void)o; return false; }
+const char *hb_perm_name(uint32_t b) { (void)b; return "stubbed"; }
+hb_result_t hb_perm_grant(uint32_t m) { (void)m; return HB_OK; }
 /* The gate itself is stubbed to allow: this suite asks whether the console asked for the PIN, not
  * whether the device's scope token is valid - that is the gate's own suite. With the real gate in
  * the link every write stops at "no valid scope token" and the console's refusal is untestable. */
