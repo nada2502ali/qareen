@@ -167,7 +167,15 @@ size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m)
     return n;
 }
 hb_result_t hb_hal_gpio_config(int p, bool o) { (void)p; (void)o; return HB_OK; }
-hb_result_t hb_hal_gpio_write(int p, int l) { (void)p; (void)l; return HB_OK; }
+hb_result_t hb_hal_gpio_write(int p, int l)
+{
+    (void)p; (void)l;
+    /* A19: a write that fails. The device's can, and the app's proof ignored the answer and judged only the read-back -
+     * so a failed write on a pin that already sat at that level read as proved. HB_GPIO_READ_LEVEL gives the pin the
+     * level it already had, which is the other half of that state. */
+    if (getenv("HB_GPIO_WRITE_FAIL") && strcmp(getenv("HB_GPIO_WRITE_FAIL"), "0") != 0) return HB_ERR_NO_HW;
+    return HB_OK;
+}
 /* A read that fails is a state the product has a screen for ("Read failed: the pin
  * did not answer") and no host scene could produce, so the app that prints it was
  * untestable. HB_GPIO_READ_FAIL=1 makes the fake pin refuse, which is the only way

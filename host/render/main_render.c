@@ -4335,6 +4335,17 @@ int main(int argc, char **argv)
     // word printed is the one the page would draw.
     // "csiwedge": A15's state, driven through the app's own lifecycle. CSI holds the radio and the capture bit; a stop
     // the interface refuses must leave both held and the page saying it is running, because both are still true.
+    // "gpiowedge": A19's proof rule. The pin already sits at the level the press asks for, and the write fails - the
+    // read-back agrees with the request while nothing was written, which is the state the old proof called proved.
+    if (argc > 1 && !strcmp(argv[1], "gpiowedge")) {
+        extern void hb_app_gpio_test_drive(int pin, int pending, bool *proved, int *result);
+        bool proved = false;
+        int result = 0;
+        hb_app_gpio_test_drive(4, 1, &proved, &result);
+        printf("proved=%d\nresult=%d\n", proved ? 1 : 0, result);
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "csiwedge")) {
         extern bool hb_app_csi_test_running(void);
         hb_ui_show_home();

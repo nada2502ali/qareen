@@ -113,18 +113,40 @@ static int s_pending;   // the level this press would drive, not yet shown
 static hb_result_t body_drive(void *ctx, hb_effect_proof_t *p)
 {
     (void)ctx;
-    hb_hal_gpio_config(s_pin, true);
-    hb_hal_gpio_write(s_pin, s_pending);
+    /* A19: the config and the write answer, and both were discarded. The proof was the read-back alone, so a write that
+     * failed on a pin that already sat at the level it was asked for read as proved - the record said the device drove a
+     * pin it never drove. The read-back is still the evidence; what changed is that it can no longer stand in for the
+     * write it is supposed to be evidence of. */
+    const hb_result_t cfg = hb_hal_gpio_config(s_pin, true);
+    const hb_result_t wr = cfg == HB_OK ? hb_hal_gpio_write(s_pin, s_pending) : cfg;
     // A drive that returned success is not a pin that moved. Read it back and
     // report what the pin actually says: evidence as an observation rather than a
     // return code.
     int back = -1;
     const bool read_ok = hb_hal_gpio_read(s_pin, &back) == HB_OK;
-    char obs[48];
-    snprintf(obs, sizeof(obs), "pin=%d wrote=%d read=%d", s_pin, s_pending ? 1 : 0, back);
-    hb_effect_proof_set(p, read_ok && back == (s_pending ? 1 : 0), "read-back", obs);
+    char obs[64];
+    snprintf(obs, sizeof(obs), "pin=%d wrote=%d cfg=%s write=%s read=%d", s_pin, s_pending ? 1 : 0,
+             hb_result_name(cfg), hb_result_name(wr), back);
+    hb_effect_proof_set(p, cfg == HB_OK && wr == HB_OK && read_ok && back == (s_pending ? 1 : 0), "read-back", obs);
+    if (cfg != HB_OK) return cfg;
+    if (wr != HB_OK) return wr;
     return read_ok ? HB_OK : HB_ERR_NO_HW;
 }
+
+#ifdef HB_HOST_BUILD
+/* A19: the body's evidence rule, driven without the gate - what is being measured here is what the proof says about a
+ * write, not whether the write was allowed. */
+void hb_app_gpio_test_drive(int pin, int pending, bool *proved, int *result)
+{
+    s_pin = pin;
+    s_pending = pending;
+    hb_effect_proof_t p;
+    memset(&p, 0, sizeof p);
+    const hb_result_t r = body_drive(NULL, &p);
+    if (proved) *proved = p.proved;
+    if (result) *result = (int)r;
+}
+#endif
 
 static void drive_cb(lv_event_t *e)
 {
