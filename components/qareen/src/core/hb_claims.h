@@ -179,7 +179,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "one 2.4 GHz module is time-shared, so the status bar prints the owner from hb_hal_radio_owner() and no screen claims both radios.")   \
     X("C05", "SYSTEM STATUS",       HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "the state the SoC reports: no scope, no grant", \
-      "app_monitor.c draws seven readings from hb_sys_state(); a reading with no source is drawn -- instead of zero.")   \
+      "app_monitor.c draws eight rows: five are formatted by hb_stat_fmt from hb_sys_state(), Uptime comes from the same state's uptime_s, and Radio and Events dropped read the radio and the event queue - six read hb_sys_state() and three bypass hb_stat_fmt, and a reading with no source is drawn -- instead of zero.")   \
     /* capabilities */                                                                      \
     X("C10", "WI-FI SCAN",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_NET_READ, which the Wi-Fi Lab declares, and a radio lease", \
@@ -253,13 +253,13 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * "no claim" for an app that is in the product. */                                     \
     X("C28", "SENSORS",             HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a driver in the table for the chip the board carries", \
-      "hb_hal_sensor_read() draws one row per sensor the driver table claims, or the chip name and the reason it is absent.")   \
+      "app_sensors.c draws one row per sensor the driver table claims, from hb_hal_sensor_read(i), or the chip name and the reason it is absent.")   \
     X("C29", "DEFENCE MONITOR",     HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "monitor mode on the radio, which the arbiter has to grant", \
       "hb_hal_wifi_promiscuous() hands frames to app_defense.c, which counts beacons and deauths and sends nothing.")   \
     X("C30", "ASSESSMENT PLANNER",  HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_W, which the app declares: it opens scopes and writes the record", \
-      "hb_scope_begin/confirm/end and hb_evidence_write live here. It needs no scope of its own, because a scope cannot be created from inside one.")   \
+      "hb_scope_begin() and hb_scope_end() open and close one, hb_scope_install_token() and hb_scope_install_token_file() confirm it, and hb_evidence_write() writes the record. It needs no scope of its own, because a scope cannot be created from inside one.")   \
     /* UI-COPY-01 item 1: audit detail moved out of the drawn sentence - the launch path in hb_app.c asks
      * hb_gate_check(HB_EFFECT_SCOPED_APP) for a scope-gated app (hb_app.c:90-93), and app_recon.c itself has no gate
      * call: it asks the scope per candidate, hb_scope_contains() to draw a row and hb_scope_allows() when one is

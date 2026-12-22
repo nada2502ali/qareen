@@ -49,6 +49,16 @@ C_SUBJECT = re.compile(r"\b([A-Za-z0-9_]+\.c)\b[^.;]{0,80}?"
 # not required to be the call's first line.
 C_LINE = re.compile(r"\b([A-Za-z0-9_]+\.c):(\d+)(?:-(\d+))?\b")
 WINDOW = 25
+# D11: a name in the table is a promise that the tree has it. C30 said hb_scope_begin/confirm/end, and there is no
+# hb_scope_confirm(): the confirm path is hb_scope_install_token()/_file(), and hb_scope_confirmed() is a query. The
+# shorthand is expanded the way it reads - hb_scope_ + begin, confirm, end - and every name, shorthand or plain, is
+# looked for in the tree.
+FUNC_ANY = re.compile(r"\b(hb_[a-z0-9_]+)\s*\(")
+SHORT = re.compile(r"\b(hb_([a-z0-9_]+))_([a-z0-9_]+(?:/[a-z0-9_]+)+)\b")
+# D20: the HAL reads; a page draws. C28 said hb_hal_sensor_read() draws one row per sensor, and the HAL has no
+# display to draw on - app_sensors.c draws the rows from what the HAL returns.
+HAL_DRAWS = re.compile(r"\b(hb_hal_[a-z0-9_]+)\s*\([^)]*\)\s*(draws|prints|renders)\b")
+SOURCE_EXTS = (".c", ".h")
 SKIP_DIRS = {".git", "vendor", "lvgl", "build", "node_modules", "managed_components", "__pycache__",
              "graphify-out"}
 
@@ -67,6 +77,22 @@ def sources():
             if name.endswith(".c"):
                 index.setdefault(name, []).append(Path(dirpath) / name)
     return index
+
+
+def defined_names():
+    """Every hb_ identifier the tree defines or mentions, so a name in the table can be looked up."""
+    names = set()
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for fname in filenames:
+            if not fname.endswith(SOURCE_EXTS):
+                continue
+            try:
+                text = (Path(dirpath) / fname).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            names.update(FUNC_ANY.findall(text))
+    return names
 
 
 def blocks(text):
@@ -105,7 +131,10 @@ def main() -> int:
             if m:
                 bad.append(f"{cid}: the prose names a {kind}: {m.group(0)!r}")
     index = sources()
+    defined = defined_names()
     cited = 0
+    named = 0
+    drawn = 0
     for label, block in blocks(raw):
         for f, verb, fn in C_SUBJECT.findall(block):
             cited += 1
@@ -140,13 +169,27 @@ def main() -> int:
                     break
             if not hit:
                 bad.append(f"{label}: cites {f}:{first} for {fn}(), and {fn} is not within {WINDOW} lines of it")
+        for fn in FUNC_ANY.findall(block):
+            named += 1
+            if fn not in defined:
+                bad.append(f"{label}: names {fn}(), and the tree does not have it")
+        for base, _stem, tail in SHORT.findall(block):
+            for part in tail.split("/"):
+                fn = f"{base}_{part}"
+                named += 1
+                if fn not in defined:
+                    bad.append(f"{label}: names {fn}() in the shorthand {base}_{tail}, and the tree does not have it")
+        for fn, verb in HAL_DRAWS.findall(block):
+            drawn += 1
+            bad.append(f"{label}: says {fn}() {verb}, and the HAL layer reads - a page draws")
     if bad:
         print("check_claim_prose: a claim row says something the tree does not say:")
         for b in bad:
             print(f"  {b}")
         return 1
     print(f"check_claim_prose: {rows} claim rows, none names a board, a pin, a radio part or a flash size; "
-          f"{cited} file+call citations resolve in the file they name")
+          f"{cited} file+call citations resolve in the file they name; {named} named calls exist in the tree; "
+          f"{drawn} HAL calls are said to draw")
     return 0
 
 
