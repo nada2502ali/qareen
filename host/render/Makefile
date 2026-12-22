@@ -230,14 +230,14 @@ GATES := \
   gate-log="QAREEN_ROOT=../.. python3 ../tests/check_gate_log.py" \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
-  hidden-content="make -s render >/dev/null 2>&1 && rm -rf /tmp/hb-hc && mkdir -p /tmp/hb-hc && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py && rm -f /tmp/hb-hc/*.layout /tmp/hb-hc/*.ppm /tmp/hb-hc/frames.txt && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-display-s3 ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
+  hidden-content="make -s render >/dev/null 2>&1 && rm -rf /tmp/hb-hc && mkdir -p /tmp/hb-hc && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1 && QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py && rm -f /tmp/hb-hc/*.layout /tmp/hb-hc/*.ppm /tmp/hb-hc/frames.txt && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-display-s3 ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1 && QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
   frame-dirs="python3 ../tests/check_frame_dirs.py --selftest && python3 ../tests/check_frame_dirs.py" \
-  back-path="$(MAKE) -s render-crypto >/dev/null 2>&1; QAREEN_ROOT=../.. python3 check_back_path.py" \
-  bands="rm -rf $HB_OUT_DIR/bands && $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/bands >/dev/null 2>&1; HB_OUT_DIR=$HB_OUT_DIR/bands python3 check_bands.py" \
+  back-path="$(MAKE) -s render-crypto >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 check_back_path.py" \
+  bands="rm -rf $HB_OUT_DIR/bands && $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/bands >/dev/null 2>&1 && HB_OUT_DIR=$HB_OUT_DIR/bands python3 check_bands.py" \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \
-  gauge="$(MAKE) -s render >/dev/null 2>&1; python3 ../tests/check_gauge.py" \
+  gauge="$(MAKE) -s render >/dev/null 2>&1 && python3 ../tests/check_gauge.py" \
   effects="python3 check_effects.py --selftest" \
   render="$(MAKE) -s render" \
   suites="$(MAKE) -s suites" \
@@ -342,15 +342,16 @@ GATES := \
   files-unreadable="python3 ../tests/check_files_unreadable.py" \
   logs-head="python3 ../tests/check_logs_head.py" \
   wifi-wedge="python3 ../tests/check_wifi_wedge.py" \
-  csi-stop="$(MAKE) -s render-crypto >/dev/null 2>&1; python3 ../tests/check_csi_stop.py" \
+  csi-stop="$(MAKE) -s render-crypto >/dev/null 2>&1 && python3 ../tests/check_csi_stop.py" \
   gpio-drive="python3 ../tests/check_gpio_drive.py" \
-  wifi-found="rm -rf /tmp/hb-gate-wifi && HB_ALLOW_DIRTY=1 HB_FAKE_APS_N=30 HB_OUT_DIR=/tmp/hb-gate-wifi ./sweep.sh >/dev/null 2>&1; python3 ../tests/check_wifi_found.py /tmp/hb-gate-wifi" \
+  gate-chain="python3 ../tests/check_gate_chain.py" \
+  wifi-found="rm -rf /tmp/hb-gate-wifi && HB_ALLOW_DIRTY=1 HB_FAKE_APS_N=30 HB_OUT_DIR=/tmp/hb-gate-wifi ./sweep.sh >/dev/null 2>&1 && python3 ../tests/check_wifi_found.py /tmp/hb-gate-wifi" \
   frame-baseline="git -C ../.. diff --quiet -- host/render/frames.sha256 || { echo 'frame-baseline: frames.sha256 in this working copy differs from the committed one - someone adopted a baseline and did not commit it, or a frame changed; review the diff and commit it'; false; }" \
-  frames="rm -rf /tmp/hb-gate-frames && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-frames >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_frames.py /tmp/hb-gate-frames/t-deck" \
-  applayer="$(MAKE) -s render render-crypto >/dev/null 2>&1; $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_applayer.py" \
+  frames="rm -rf /tmp/hb-gate-frames && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-frames >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 ../tests/check_frames.py /tmp/hb-gate-frames/t-deck" \
+  applayer="$(MAKE) -s render render-crypto >/dev/null 2>&1 && $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 ../tests/check_applayer.py" \
   cbmc="QAREEN_ROOT=../.. python3 ../tests/check_cbmc.py" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
-  ui-copy="rm -rf /tmp/hb-gate-ui-copy && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-ui-copy >/dev/null 2>&1; HB_OUT_DIR=/tmp/hb-gate-ui-copy python3 ../tests/check_ui_copy.py" \
+  ui-copy="rm -rf /tmp/hb-gate-ui-copy && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-ui-copy >/dev/null 2>&1 && HB_OUT_DIR=/tmp/hb-gate-ui-copy python3 ../tests/check_ui_copy.py" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
@@ -359,7 +360,7 @@ GATES := \
   gate-explain="python3 ../tests/check_gate_explain.py" \
   absence-names="python3 ../tests/check_absence_names.py" \
   hold-class="QAREEN_ROOT=../.. python3 ../tests/check_hold_class.py" \
-  refusal-reason="rm -rf /tmp/hb-gate-refusal-reason && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-refusal-reason >/dev/null 2>&1; HB_OUT_DIR=/tmp/hb-gate-refusal-reason python3 ../tests/check_refusal_reason.py" \
+  refusal-reason="rm -rf /tmp/hb-gate-refusal-reason && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-refusal-reason >/dev/null 2>&1 && HB_OUT_DIR=/tmp/hb-gate-refusal-reason python3 ../tests/check_refusal_reason.py" \
   annotation-reserve="python3 ../tests/check_annotation_reserve.py" \
   readme-quarantine="python3 ../tests/check_readme_quarantine.py" \
   arabic-shape="$(MAKE) -s render-crypto >/dev/null && python3 ../tests/check_arabic_shape.py"
