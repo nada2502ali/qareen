@@ -187,3 +187,17 @@ test_console_gate.c hb_perm_grant hb_console.c resolves a permission name before
 test_console_gate.c hb_perm_name hb_console.c resolves a permission name before it writes the grant (N1) and these suites stub the permission store || remove: a suite that links hb_perm.c and drives the console's grant || blocked: not blocked
 test_perm_grant.c hb_event_publish_simple hb_perm.c publishes the change event; the event bus is not what this suite measures || remove: link hb_event.c and its store || blocked: not blocked
 test_perm_grant.c hb_log_write hb_perm.c logs the mask it wrote; the log writer is not what this suite measures || remove: link hb_log.c and stub_config_ram.c || blocked: not blocked
+test_bootstrap.c hb_boot_state_name the gate's boot check needs the card and the manifest; this suite measures what the gate asks before it, not the boot decision || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_boot_trust_state the same: the boot decision is hb_boottrust's suite || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_event_publish_simple hb_perm.c publishes the change event; the event bus is not what this suite measures || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_lock_presence_proved the console authority, not the AP path: the AP is gated with the scope token || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_scope_active this suite has no scope: the scope refusal is the first thing it asserts, so the scope module is the one thing it must not link || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_scope_confirmed the same || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_scope_current the same || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_scope_last_refusal the same || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_scope_token_effects the same || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_sys_time_str the clock is not what the AP's refusal is about || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_time_clock the same || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_token_covers the token module is what a later suite mints a token with; here the answer is fixed at 'does not cover' so the scope refusal is deterministic || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_web_start the AP starts a web surface on a device; this suite measures the gate in front of the radio || remove: link the module and give it the state it needs || blocked: not blocked
+test_bootstrap.c hb_web_stop the same || remove: link the module and give it the state it needs || blocked: not blocked
