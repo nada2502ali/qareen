@@ -2,6 +2,7 @@
 """Check two host renders after the same passive Wi-Fi Scan press."""
 import json
 from pathlib import Path
+import os
 import re
 import sys
 
@@ -45,9 +46,14 @@ def check(board, verified, absent):
         observed = frame.get("board"), frame.get("device_state"), frame.get("boot_state")
         if observed != (board, device, verdict):
             errors.append(f"expected {board}/{device}/{verdict}, saw {observed}")
+    # N9: the count is the fixture's, not six. HB_FAKE_APS_N asks the host for a different number of access points, and
+    # the page then says "N found" while it holds every one of them, or "S shown of N" when the table is full - the
+    # second shape's arithmetic is check_wifi_found's subject (24 of 30), so this check holds the count and the age.
+    found = int(os.environ.get("HB_FAKE_APS_N") or 6)
     value = results(verified)
-    if not re.fullmatch(r"6 found \d+[smh]", value or ""):
-        errors.append(f"verified after Scan: wanted the six host fixture results with age, got {value!r}")
+    if not (re.fullmatch(r"%d found \d+[smh]" % found, value or "")
+            or re.fullmatch(r"\d+ shown of %d \d+[smh]" % found, value or "")):
+        errors.append(f"verified after Scan: wanted the {found} host fixture results with age, got {value!r}")
     value = results(absent)
     if value != "no scan yet":
         errors.append(f"absent after Scan: wanted 'no scan yet', got {value!r}")

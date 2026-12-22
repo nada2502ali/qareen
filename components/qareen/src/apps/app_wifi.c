@@ -52,6 +52,10 @@ static uint8_t s_chan[13];
 /* The list as drawn, so a click maps to the access point that was drawn and not
  * to the position it had in a scan that has since been re-sorted. */
 static hb_wifi_ap_t s_view[24];
+/* The table's row cap, named once: the filter loop reads it, and the render harness asks for it rather than keeping a
+ * second 24 (N9 - the expectation for this page hardcoded the six-fixture, so a fixture with thirty access points made
+ * the page's own correct label read as a failure). */
+#define HB_WIFI_VIEW_ROWS 24u
 static size_t s_view_n;
 /* A7: how many access points the scan found, from the HAL, before the filter and the 24-row table. s_view_n is how many
  * of them the page is drawing; the two are the same number only when nothing was filtered and nothing was cut. */
@@ -97,6 +101,11 @@ static uint8_t s_mode;   /* 0 options, 1 access point list */
 static const char *const WIFI_SCAN_ROW = "Scan";
 #ifdef HB_HOST_BUILD
 const char *hb_app_wifi_scan_row(void) { return WIFI_SCAN_ROW; }
+/* N9: how many rows this page's table holds. The harness builds the expected sort label from it and from the fixture's
+ * count, so neither the cap nor the count is a literal in the harness - the page's own rule (found > rows: "S OF N";
+ * else "N NETWORKS") is what the expectation has to match, and a second 24 beside it would be the same defect as the
+ * six it replaces. */
+size_t hb_app_wifi_view_cap(void) { return (size_t)HB_WIFI_VIEW_ROWS; }
 #endif
 static uint32_t mode_colour(void) { return hb_netmgr_joined() ? HB_C_OK : HB_C_TXT2; }
 static const char *mode_line(void)
@@ -300,7 +309,7 @@ static void refresh(void)
     s_found = hb_hal_wifi_found();
     if (s_found < n) s_found = n;
     s_view_n = 0;
-    for (size_t i = 0; i < n && s_view_n < 24; i++) if (keep(&aps[i])) s_view[s_view_n++] = aps[i];
+    for (size_t i = 0; i < n && s_view_n < HB_WIFI_VIEW_ROWS; i++) if (keep(&aps[i])) s_view[s_view_n++] = aps[i];
     qsort(s_view, s_view_n, sizeof s_view[0], cmp);
 
     // Channel occupancy: how many access points sit on each of the thirteen

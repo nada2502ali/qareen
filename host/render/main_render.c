@@ -492,6 +492,7 @@ extern const char *hb_caps_title(void);
 extern const char *hb_caps_section_absent(void);
 extern const char *hb_caps_section_refused(void);
 extern size_t hb_caps_counts_line(char *out, size_t n);
+extern size_t hb_app_wifi_view_cap(void);
 extern const char *hb_caps_section_gated(void);
 extern const char *hb_caps_section_needs(void);
 extern const char *hb_ui_refusal_sentence(hb_result_t r);
@@ -510,9 +511,26 @@ static const char *const *wifi_row(void) { s_wifi[0] = hb_app_wifi_scan_row(); s
  * so the chip was a string the product no longer drew anywhere and an accessor existed only to feed it. Both are gone
  * with this line: an expectation is a statement about the page a person reads. */
 /* The sort word is drawn with the count behind it ("STRONGEST FIRST - 6 NETWORKS"), and E1 matches a whole label
- * (Q8), so the expectation is the label the page draws rather than the first two words of it. The fixture this
- * scene renders with is six networks. */
-static const char *const s_networks_expect[] = { "STRONGEST FIRST - 6 NETWORKS", NULL };
+ * (Q8), so the expectation is the label the page draws rather than the first two words of it.
+ *
+ * N9: this was the literal "STRONGEST FIRST - 6 NETWORKS", so the fixture that asks for thirty access points made the
+ * page's own correct label - "STRONGEST FIRST - 24 OF 30" - read as a failure, and the gate that exists to read that
+ * label could not run. The expectation is built now from the fixture's count and from the page's row cap, by the same
+ * rule the page draws by (app_wifi.c: found above the cap says "S OF N", otherwise "N NETWORKS"). */
+static const char *const *networks_expect(void)
+{
+    static char label[48];
+    static const char *rows[2];
+    const char *env = getenv("HB_FAKE_APS_N");
+    const unsigned found = (env && *env) ? (unsigned)strtoul(env, NULL, 10) : 6u;
+    const size_t cap = hb_app_wifi_view_cap();
+    const unsigned shown = (found < cap) ? found : (unsigned)cap;
+    if (found > shown) snprintf(label, sizeof label, "STRONGEST FIRST - %u OF %u", shown, found);
+    else snprintf(label, sizeof label, "STRONGEST FIRST - %u NETWORK%s", shown, shown == 1 ? "" : "S");
+    rows[0] = label;
+    rows[1] = NULL;
+    return rows;
+}
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
  * row the page always carries - the reading it exists to show. */
 /* Q789: the sensors page's row label is the HAL's own, so the expectation reads the HAL - the page does not own the
@@ -752,7 +770,7 @@ static const char *const *expect_for(const char *name, const char *app)
         if (strstr(name, "refuse-scope")) return W_REF_SCOPE;
         if (strstr(name, "refuse-token")) return W_REF_TOKEN;
         if (strstr(name, "refuse-perm")) return W_REF_PERM;
-        if (!strcmp(name, "35-wifi-networks")) return s_networks_expect;
+        if (!strcmp(name, "35-wifi-networks")) return networks_expect();
     }
     /* A surface behind an option row has its own contents: the Wi-Fi list is not the options page, and
      * asking it for the options page's rows is asking a page for something it is right not to draw. */
