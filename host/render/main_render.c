@@ -1948,6 +1948,15 @@ static const char *app_fixture(const char *id)
             fputs("fixture\n", f);
             fclose(f);
         }
+        /* A20: an entry the walk cannot read. stat() follows a symlink, so a dangling one is an entry readdir hands
+         * over and stat refuses - the exact state the page used to drop without a word, and the one a fixture of
+         * readable files cannot reach. Off unless asked: it is one more entry, and every count on the default frame
+         * is measured. */
+        if (getenv("HB_FILES_UNREADABLE")) {
+            snprintf(path, sizeof path, "%s/ghost-entry.pcap", root);
+            remove(path);
+            symlink("/tmp/hb-scene-storage/absent-entry.pcap", path);
+        }
     }
     return NULL;
 }

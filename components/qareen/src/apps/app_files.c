@@ -25,7 +25,7 @@ static unsigned s_hidden;
 static int s_body_px;
 /* What the walk found, so the page can say it: the listing's own count row and the empty state are drawn from the
  * walk's numbers rather than from a second pass over the directory. */
-static int s_shown, s_total;
+static int s_shown, s_total, s_unread;
 
 /* A name on the card can be NAME_MAX bytes. The fit loop appends "..." and the extension to it, so the
  * buffer has to hold a whole name plus those: it was 64, which meant a long name lost the extension - the
@@ -72,7 +72,7 @@ static void list_dir(const char *path, int depth)
         return;
     }
     struct dirent *e;
-    int shown = 0, total = 0;
+    int shown = 0, total = 0, unread = 0;
     while ((e = readdir(d)) != NULL) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         /* Q303 closed: this buffer cut the name at 24 characters, so an entry with a longer name could not be
@@ -80,9 +80,14 @@ static void list_dir(const char *path, int depth)
          * file in a directory the page called 24. A path is built from the whole name now. */
         char full[512];
         const int fl = snprintf(full, sizeof(full), "%s/%s", path, e->d_name);
-        if (fl < 0 || fl >= (int)sizeof(full)) continue;
+        /* A20: an entry this walk cannot read is still an entry. Both skips below used to drop it before total++,
+         * so the page's "N of M shown" counted the entries it had managed to read and called that the folder -
+         * and a folder whose every entry failed stat said "This folder is empty." about a card with files on it.
+         * They are counted now, and said, which is the difference between a list that is short and a list that
+         * claims to be complete. */
+        if (fl < 0 || fl >= (int)sizeof(full)) { unread++; total++; continue; }
         struct stat st;
-        if (stat(full, &st) != 0) continue;
+        if (stat(full, &st) != 0) { unread++; total++; continue; }
         /* Counted in the walk that draws, so the count and the rows cannot disagree: a second pass over the
          * directory is a second answer. */
         total++;
@@ -139,7 +144,7 @@ static void list_dir(const char *path, int depth)
     /* The page's own listing owns the top of the page and a nested folder's count is drawn where that folder's rows
      * end, under a subject that says which list it belongs to - the same rule the box's two calls carried, in the
      * sheet's rows. A count row is drawn only when it is true (shown < total), so a complete list says nothing. */
-    if (depth == 0) { s_shown = shown; s_total = total; }
+    if (depth == 0) { s_shown = shown; s_total = total; s_unread = unread; }
     else if (shown < total) {
         char val[40];
         snprintf(val, sizeof val, "%d of %d shown", shown, total);
@@ -166,7 +171,7 @@ static void page_fill(void)
     s_body = body;
     s_body_px = pg.body_h;
     s_hidden = 0;
-    s_shown = s_total = 0;
+    s_shown = s_total = s_unread = 0;
 
     /* The action is a row, the sheet's shape for one, and it is the first row on every state: a page whose only action
      * moves with the listing is a page a person has to hunt on. */
@@ -205,6 +210,20 @@ static void page_fill(void)
             lv_obj_set_width(note, lv_pct(100));
             lv_obj_set_style_pad_left(note, 2, 0);
             lv_obj_move_to_index(note, at);
+        }
+        /* A20: the count above says how many entries there are; this says why the list is shorter than that. Under
+         * the same height guard as the note above, because a body too short to hold a note holds rows instead, and
+         * the count row is already honest about the total on its own. */
+        if (s_unread && s_body_px >= 3 * hb_sheet_pitch()) {
+            char note_txt[64];
+            if (s_unread == 1) snprintf(note_txt, sizeof note_txt, "One entry could not be read.");
+            else snprintf(note_txt, sizeof note_txt, "%d entries could not be read.", s_unread);
+            lv_obj_t *note = hb_label(body, note_txt, HB_C_WARN, hb_font_for_cell(5));
+            lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(note, lv_pct(100));
+            lv_obj_set_style_pad_left(note, 2, 0);
+            lv_obj_move_to_index(note, at);
+            at++;
         }
         if (!s_total) {
             /* An empty card and a page that failed to load look the same on a list with no rows: this is the one

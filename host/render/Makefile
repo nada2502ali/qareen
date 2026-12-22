@@ -339,6 +339,7 @@ GATES := \
   defense-hop="python3 ../tests/check_defense_hop.py" \
   boot-radio="python3 ../tests/check_boot_radio_step.py" \
   scan-fail-clear="python3 ../tests/check_scan_fail_clear.py" \
+  files-unreadable="python3 ../tests/check_files_unreadable.py" \
   frame-baseline="git -C ../.. diff --quiet -- host/render/frames.sha256 || { echo 'frame-baseline: frames.sha256 in this working copy differs from the committed one - someone adopted a baseline and did not commit it, or a frame changed; review the diff and commit it'; false; }" \
   frames="rm -rf /tmp/hb-gate-frames && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-frames >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_frames.py /tmp/hb-gate-frames/t-deck" \
   applayer="$(MAKE) -s render render-crypto >/dev/null 2>&1; $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_applayer.py" \
