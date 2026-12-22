@@ -170,7 +170,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "hb_app_launch() writes authorisation.log through hb_evidence_write() before an offensive app starts and refuses the launch when that write fails, so a device with no card cannot start one silently; a passive app writes nothing.")   \
     X("C02", "NO SCOPE SET",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: it is the word for having installed no scope", \
-      "screen_home.c draws it from hb_scope_active(), so the string cannot appear while a scope is open.")   \
+      "hb_widgets.c draws it: the status strip asks hb_scope_confirmed() and hb_scope_active() and prints the range, AWAITING CONFIRM, or the words NO SCOPE, so this row's three words name that last state on this page, not what the strip prints.")   \
     X("C03", "INSTALLED",           HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: it lists what this build registered", \
       "the launcher's tiles come from the app registry (hb_app_count); an app that is not compiled in is not listed.")   \
@@ -260,13 +260,14 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C30", "ASSESSMENT PLANNER",  HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_W, which the app declares: it opens scopes and writes the record", \
       "hb_scope_begin/confirm/end and hb_evidence_write live here. It needs no scope of its own, because a scope cannot be created from inside one.")   \
-    /* UI-COPY-01 item 1: audit detail moved out of the drawn sentence - app_recon.c asks
-     * hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is
-     * fixed, not enumerated, and each candidate is passed as four wire-order bytes, the same form the token's CIDR is
-     * held in (audit Q07, fixed). */                                                         \
+    /* UI-COPY-01 item 1: audit detail moved out of the drawn sentence - the launch path in hb_app.c asks
+     * hb_gate_check(HB_EFFECT_SCOPED_APP) for a scope-gated app (hb_app.c:90-93), and app_recon.c itself has no gate
+     * call: it asks the scope per candidate, hb_scope_contains() to draw a row and hb_scope_allows() when one is
+     * pressed. The list is fixed, not enumerated, and each candidate is passed as four wire-order bytes, the same form
+     * the token's CIDR is held in (audit Q07, fixed). */                                     \
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a confirmed scope whose token names this action, permission to read the network, and an armed launch", \
-      "It checks its scope token at start, then asks whether that token covers each target on a fixed list. A target outside the scope is refused.")   \
+      "the launch asks hb_gate_check(HB_EFFECT_SCOPED_APP) in hb_app.c before an app starts; this page asks the scope per candidate - hb_scope_contains() to draw each row, hb_scope_allows() when one is pressed - and a target outside the scope is refused.")   \
     X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \
       "list_dir() reads the storage root; with no card the page says so instead of drawing an empty directory.")   \
