@@ -1,8 +1,8 @@
 # these hashes describe the tree this file is committed in: verify with `sha256sum -c MANIFEST.txt` in this directory
 # A row's measured@ anchor is a commit in this repository, so a shallow or depth-limited fetch reads anchors as missing when they are not: on 2026-12-20 a 382-commit shallow clone read 71 of 83 missing, the full history of 2,504 commits read one.
-b3f12bb8a46419eeda5f74780742481a3ee33a96e01ebf492fc1859a6430de1a  register-open.txt
-0ca0fce3a834e3a68d753d02484d0af6dbe83e25035f0dcac6cffd1992a68acc  ../REGISTER.md
+c8c90c05a65fe033a6ca12df05177577e4a5b50b52a885aded2846742e4cec7e  register-open.txt
+447b5c5a5b7f54c15785ddc03f95f4c7bc1629adf3fa7f9a2104972a211ad691  ../REGISTER.md
 e81f8d0899d101318b9ef2100667d7a067b7f56e9003981da0b58fb666c5007c  verdicts.txt
-3dc9afcecfaf6577f4304c54c6d71ad06f0d1b4ad78a4092535413a92949aebf  closes.tsv
+f867490012915e0ea8dace0519f186767aaac3e60999ed16df90cb3797be2f8d  closes.tsv
 f2dae7a6e85041928bc382807ad74f6c92ff99d46497fb32c9c3fb54a4f8a73f  folds.tsv
 5776127f8f48cb2552519a9dab54de0243af531b4cb1e002985db7466769b486  ids-all.txt
