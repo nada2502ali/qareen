@@ -347,7 +347,7 @@ GATES := \
   logs-head="python3 ../tests/check_logs_head.py" \
   wifi-wedge="python3 ../tests/check_wifi_wedge.py" \
   csi-stop="$(MAKE) -s render-crypto >/dev/null 2>&1 && python3 ../tests/check_csi_stop.py" \
-  gpio-drive="python3 ../tests/check_gpio_drive.py" \
+  gpio-drive="$(MAKE) -s render render-crypto >/dev/null 2>&1 && $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1 && python3 ../tests/check_gpio_drive.py" \
   gate-chain="python3 ../tests/check_gate_chain.py" \
   board-docs="python3 ../tests/check_board_docs.py" \
   wifi-found="rm -rf /tmp/hb-gate-wifi && HB_ALLOW_DIRTY=1 HB_FAKE_APS_N=30 HB_OUT_DIR=/tmp/hb-gate-wifi ./sweep.sh >/dev/null 2>&1 && python3 ../tests/check_wifi_found.py /tmp/hb-gate-wifi" \
