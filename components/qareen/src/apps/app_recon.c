@@ -14,6 +14,8 @@ static lv_obj_t *s_parent;
  * says nothing about an evaluation that has not happened. */
 static bool s_evald;
 static int s_refused;
+/* N4: the press with no confirmed scope judged nothing, and the page counted it as three refusals. */
+static bool s_no_scope;
 /* The three candidates, once: the rows and the press must be about the same targets, and two copies of a list like
  * this is how a page comes to evaluate something it did not draw. */
 static const char *const CAND[3] = { "192.168.1.10", "192.168.1.254", "10.0.0.5" };
@@ -100,9 +102,11 @@ static void page_fill(void)
      * it has, and the row is the answer to the press rather than a second copy of the three rows above it. */
     if (s_evald) {
         char val[32];
-        snprintf(val, sizeof val, "%d of 3 refused", s_refused);
+        /* N4: the press with no scope did not refuse three targets; it had nothing to refuse them against. */
+        if (s_no_scope) snprintf(val, sizeof val, "%s", "NO SCOPE - NOT JUDGED");
+        else snprintf(val, sizeof val, "%d of 3 refused", s_refused);
         hb_sheet_row(body, "EVALUATED", "The last press, against the scope", val,
-                     s_refused ? HB_C_WARN : HB_C_OK, false);
+                     (s_no_scope || s_refused) ? HB_C_WARN : HB_C_OK, false);
     }
 
     /* The action is a row, the shape the sheet uses for a press (the settings page's CAPABILITIES row is the same
@@ -134,13 +138,27 @@ static void page_fill(void)
 }
 
 /* A12: the press is the evaluation. Each candidate is put to the gate that counts a refusal, and the page redraws
- * with what the press found - so the number in the audit is the number of targets someone asked about. */
+ * with what the press found - so the number in the audit is the number of targets someone asked about.
+ *
+ * N4: with no confirmed scope, hb_scope_allows answers false for every candidate without counting one - a refusal is a
+ * fact about a target inside an authorised scope, and with no scope there is nothing to be outside of. The page read
+ * those three falses as three refusals and said "3 of 3 refused" while the Mission page's out-of-scope count stayed at
+ * 0: one press, two surfaces, two numbers. The press says what it found, which is that there was no scope to judge
+ * against. */
 static void check_cb(lv_event_t *e)
 {
     (void)e;
+    s_evald = true;
+    if (!hb_scope_confirmed()) {
+        s_no_scope = true;
+        s_refused = 0;
+        HB_LOGW("recon", "evaluated 3 candidates with no confirmed scope: nothing was judged");
+        page_fill();
+        return;
+    }
+    s_no_scope = false;
     int refused = 0;
     for (int i = 0; i < 3; i++) if (!hb_scope_allows(CAND_IP[i])) refused++;
-    s_evald = true;
     s_refused = refused;
     HB_LOGI("recon", "evaluated 3 candidates, %d refused", refused);
     page_fill();

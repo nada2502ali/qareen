@@ -97,7 +97,11 @@ hb_room_t hb_store_room(hb_result_t usage, uint32_t used_kb, uint32_t total_kb, 
                         uint32_t *free_kb)
 {
     if (free_kb) *free_kb = 0;
-    if (usage != HB_OK || total_kb <= used_kb) return HB_ROOM_UNMEASURED;
+    /* N3: "the HAL would not answer" and "the card is full" were the same value. A client that filled the card was
+     * told the volume could not be measured, which sends an operator to look for a dead bus instead of deleting a
+     * file. Unmeasured is the HAL's silence and nothing else; a total of zero is silence about the size too. */
+    if (usage != HB_OK || total_kb == 0) return HB_ROOM_UNMEASURED;
+    if (total_kb <= used_kb) return HB_ROOM_FULL;
     const uint32_t free = total_kb - used_kb;
     if (free_kb) *free_kb = free;
     return free < need_kb ? HB_ROOM_SHORT : HB_ROOM_OK;

@@ -194,6 +194,28 @@ int main(void)
     hb_evidence_chain_head(head2, &cnt2);
     check("the chain covers two records", cnt2 == 2);
 
+    /* N3: the evidence reserve, driven at both ends. The guard used to be the A8 condition itself -
+     * `usage == HB_OK && total > used` - so a card reported full skipped the reserve and took the record, and the
+     * decision hb_store.h described in the present tense had no caller here at all. What is asserted is the write and
+     * the chain, not the sentence: a full card refuses the record even though this filesystem would have accepted it,
+     * and a refusal adds no chain entry. */
+    {
+        extern void stub_storage_set(bool mounted, uint32_t used_kb, uint32_t total_kb);
+        stub_storage_set(true, 3900000, 3900000);
+        check("a full card refuses the record",
+              hb_evidence_write("full.txt", "no room\n", 8, "test", NULL, 0) != HB_OK);
+        stub_storage_set(true, 3899990, 3900000);   /* 10 KB free: inside the 64 KB evidence reserve */
+        check("a card inside the reserve refuses the record",
+              hb_evidence_write("tight.txt", "no room\n", 8, "test", NULL, 0) != HB_OK);
+        uint8_t head3[32];
+        uint32_t cnt3 = 0;
+        hb_evidence_chain_head(head3, &cnt3);
+        check("and neither refusal adds a chain entry", cnt3 == 2);
+        stub_storage_set(true, 1300000, 3900000);
+        check("a card with room takes the record",
+              hb_evidence_write("room.txt", "room\n", 5, "test", NULL, 0) == HB_OK);
+    }
+
     snprintf(cmd, sizeof cmd, "rm -rf %s/cases/CASE-9001", root);
     check("the case directory can be removed behind the chain's back", system(cmd) == 0);
     check("the case opens again, which is what a reboot does",

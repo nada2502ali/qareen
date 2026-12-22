@@ -235,9 +235,15 @@ static void stop_monitor(void)
 }
 
 /* The sweep the note describes. The band is the region's, not a literal: on the fail-closed default the allowed set is
- * narrower than thirteen, and a hop that counts a fixed width spends dwells where this design may not sit. A hop that
- * fails is counted and the sweep moves on - retrying one dead channel stalls it, and a sweep that has stopped moving
- * must not look like one that is running. */
+ * narrower than thirteen, and a hop that counts a fixed width spends dwells where this design may not sit.
+ *
+ * N5: this paragraph used to say a hop that fails is counted and the sweep moves on. It does not move on. hop_result()
+ * below keeps the page's channel equal to the radio's, so after a refused hop the next tick computes the same next
+ * channel from the same s_channel and asks the radio for it again. What that costs, said plainly because a reader has
+ * to be able to weigh it: a channel the radio will not take holds the sweep for as long as it lasts, and the page still
+ * says it is monitoring. That is the price of A14's decision - a page naming a channel the radio refused is a page
+ * drawing every row, severity and record about the wrong one - and the way out is a sweep cursor of its own, kept
+ * apart from the channel the page reports. */
 /* A14: a hop that failed still moved the page's channel, so the app's model of where the radio sits drifted
  * from the radio - the page named a channel the radio had refused to take, and every later row, severity and
  * record was drawn about the wrong one. The decision is one function so the harness can drive either answer:

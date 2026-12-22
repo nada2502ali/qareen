@@ -179,6 +179,18 @@ int main(void)
     }
     hb_scope_end();
 
+    /* N4: with no confirmed scope the evaluation refuses every candidate and counts none of them. A refusal is a fact
+     * about a target inside an authorised scope; with no scope there is nothing for a target to be outside of.
+     * app_recon read three of these falses as three refusals and printed "3 of 3 refused" while the Mission page's
+     * out-of-scope count stayed at 0 - one press, two surfaces, two numbers. This is the fact it misread, asserted
+     * where the counting rule lives. */
+    {
+        static const uint8_t any[4] = { 192, 168, 1, 10 };
+        const uint32_t d1 = hb_scope_denied();
+        check("with no scope the evaluation refuses", !hb_scope_allows(any));
+        check("and counts no refusal, because there was no scope to be outside of", hb_scope_denied() == d1);
+    }
+
     /* 2. One byte of the signature changed. */
     uint8_t bad[HB_TOKEN_MAX_LEN];
     memcpy(bad, blob, n);

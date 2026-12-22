@@ -70,14 +70,21 @@ const char *hb_cap_kind_dir(hb_cap_kind_t kind);
  * measurement rather than by a full card. hb_log.c already answers this the other way round ("a volume that cannot be
  * measured is not a volume with room"), and the decision belongs in one place so the two cannot drift again.
  *
- * The callers are allowed to answer differently to HB_ROOM_UNMEASURED and both are right: the web upload refuses
- * (someone else's file must not take the reserve), while the evidence writer proceeds (the record of what the device
- * did matters more than the reserve, and refusing it would lose the record instead of protecting it). What is not
- * allowed is for either to treat "I could not measure it" as "there is room". */
+ * The two production callers answer HB_ROOM_UNMEASURED differently, and both are right: hb_web.c's upload refuses
+ * (someone else's file must not take the reserve), while hb_evidence.c's record writer proceeds (the record of what
+ * the device did matters more than the reserve, and refusing it would lose the record instead of protecting it). What
+ * is not allowed is for either to treat "I could not measure it" as "there is room".
+ *
+ * N3: this comment used to promise the evidence writer's half while no evidence writer called it - hb_evidence.c had
+ * its own copy of the A8 condition, so the sentence described a caller that did not exist and the reserve in the one
+ * writer that must not fail was still skippable. It calls this now. The other half of N3 is HB_ROOM_FULL: total <= used
+ * was answered UNMEASURED, so a card that was measured and full was reported to a client as one nobody could measure -
+ * two facts, one word. Unmeasured means only that the HAL would not answer. */
 typedef enum {
     HB_ROOM_OK = 0,          /* measured, and there is room */
     HB_ROOM_UNMEASURED = 1,  /* the volume could not be measured: not a volume with room */
-    HB_ROOM_SHORT = 2        /* measured, and free space is below what this write needs */
+    HB_ROOM_SHORT = 2,       /* measured, and free space is below what this write needs */
+    HB_ROOM_FULL = 3         /* measured, and nothing is free: the card is full */
 } hb_room_t;
 
 hb_room_t hb_store_room(hb_result_t usage, uint32_t used_kb, uint32_t total_kb, uint32_t need_kb,

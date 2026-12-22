@@ -101,9 +101,14 @@ static void info(bool recovery)
      * was open when it was not, or the reverse. */
     printf("lock       %s\n", hb_lock_store_unreadable() ? "store unreadable, asking for a PIN it cannot check"
                                                          : (hb_lock_is_set() ? "PIN set" : "none"));
-    printf("claims     %u proven, %u unproven, %u unverified, %u refused\n",
+    /* N7: the register has five states and this line printed four of them, so the nine ABSENT rows were counted
+     * nowhere and the four numbers did not add up to the register. The size goes beside the buckets for the same
+     * reason a sum is worth printing: a reader can check it, and a bucket that stops being counted shows up as a
+     * total that no longer matches. */
+    printf("claims     %u proven, %u unproven, %u unverified, %u refused, %u absent (of %u rows)\n",
            (unsigned)hb_claim_count_state(HB_CAP_PROVEN), (unsigned)hb_claim_count_state(HB_CAP_UNPROVEN),
-           (unsigned)hb_claim_count_state(HB_CAP_UNVERIFIED), (unsigned)hb_claim_count_state(HB_CAP_REFUSED));
+           (unsigned)hb_claim_count_state(HB_CAP_UNVERIFIED), (unsigned)hb_claim_count_state(HB_CAP_REFUSED),
+           (unsigned)hb_claim_count_state(HB_CAP_ABSENT), (unsigned)HB_CLAIM_COUNT);
 }
 
 

@@ -805,18 +805,30 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
 
     /* Q125: the space the record needs is reserved before the first write, instead of
      * opening on "mounted, not full". Artifact + metadata + index line + chain state, plus
-     * a margin so the next record is not starting on the last cluster. */
+     * a margin so the next record is not starting on the last cluster.
+     *
+     * N3: this guard was the A8 condition itself - `usage == HB_OK && total > used` - so a volume the HAL could not
+     * measure skipped the reserve in the one writer that must not fail, and hb_store.h described this caller's answer
+     * while this file did not call it. The decision is hb_store_room's now, and this is the caller that proceeds on
+     * UNMEASURED on purpose: the record of what the device did matters more than the reserve, and refusing it would
+     * lose the record instead of protecting it. A card that is full, or inside the reserve, is still refused, and
+     * says which of the two it is. */
     {
-        uint32_t used_kb = 0, total_kb = 0;
-        if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
-            const uint32_t free_kb = total_kb - used_kb;
-            const uint32_t need_kb = (uint32_t)((len + 2047u) / 1024u) + 4u + HB_EVIDENCE_RESERVE_KB;
-            if (free_kb < need_kb) {
-                HB_LOGE("evidence", "record refused: needs %u KB, %u KB free - the evidence "
-                        "chain is the one writer that asks", (unsigned)need_kb, (unsigned)free_kb);
-                return evidence_done(HB_ERR);
-            }
+        uint32_t used_kb = 0, total_kb = 0, free_kb = 0;
+        const hb_result_t ur = hb_hal_storage_usage(&used_kb, &total_kb);
+        const uint32_t need_kb = (uint32_t)((len + 2047u) / 1024u) + 4u + HB_EVIDENCE_RESERVE_KB;
+        const hb_room_t room = hb_store_room(ur, used_kb, total_kb, need_kb, &free_kb);
+        if (room == HB_ROOM_SHORT) {
+            HB_LOGE("evidence", "record refused: needs %u KB, %u KB free - the evidence "
+                    "chain is the one writer that asks", (unsigned)need_kb, (unsigned)free_kb);
+            return evidence_done(HB_ERR);
         }
+        if (room == HB_ROOM_FULL) {
+            HB_LOGE("evidence", "record refused: the card is full (%u KB used of %u KB)",
+                    (unsigned)used_kb, (unsigned)total_kb);
+            return evidence_done(HB_ERR);
+        }
+        /* HB_ROOM_UNMEASURED falls through: the record is written, and the write itself reports whether it landed. */
     }
 
     /* Q142: the artifact's name is a fact about its bytes, not a claim about the order it was written in - the

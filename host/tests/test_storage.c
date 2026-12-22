@@ -64,8 +64,13 @@ int main(void)
         free_kb = 1234;
         check("a volume that reports no size is unmeasured too",
               hb_store_room(HB_OK, 3900, 0, 64, &free_kb) == HB_ROOM_UNMEASURED);
-        check("a volume whose used is the whole card is unmeasured",
-              hb_store_room(HB_OK, 3900, 3900, 64, &free_kb) == HB_ROOM_UNMEASURED);
+        /* N3: a card that was measured and is full used to be answered UNMEASURED, so a client filling the card was
+         * told the volume could not be measured and the operator was sent looking for a dead bus. Unmeasured is the
+         * HAL's silence; a full card is a full card. */
+        check("a volume whose used is the whole card is full",
+              hb_store_room(HB_OK, 3900, 3900, 64, &free_kb) == HB_ROOM_FULL);
+        check("and so is one whose used is past its total",
+              hb_store_room(HB_OK, 4000, 3900, 64, &free_kb) == HB_ROOM_FULL);
         free_kb = 0;
         check("a measured volume inside the reserve is short",
               hb_store_room(HB_OK, 3840, 3900, 64, &free_kb) == HB_ROOM_SHORT);
