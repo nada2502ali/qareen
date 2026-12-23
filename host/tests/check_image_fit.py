@@ -81,6 +81,23 @@ def image_bytes(name):
     return p.stat().st_size if p.exists() else None
 
 
+def newest_source():
+    """The mtime of the newest thing the image is built from.
+
+    The gate read build/qareen.bin and never asked when it was written. On 2026-12-23 the file on this box was a build
+    from four days earlier, so the local set read a fit of 1758544 bytes and went green while CI, which builds the image
+    in the same run, read 1771808 and failed: the same gate, two answers, and the green one was about a file nothing in
+    the tree had produced. A fit measured on a stale binary is a claim about the tree that nothing rebuilt."""
+    newest, where = 0.0, ""
+    for pat in ("components/**/*.c", "components/**/*.h", "main/**/*", "partitions.csv", "sdkconfig*"):
+        for q in ROOT.glob(pat):
+            if q.is_file():
+                m = q.stat().st_mtime
+                if m > newest:
+                    newest, where = m, str(q.relative_to(ROOT))
+    return newest, where
+
+
 def baseline():
     rows = {}
     if BASELINE.exists():
@@ -166,6 +183,17 @@ def main():
     if img is None:
         print("check_image_fit: FAIL there is no build/qareen.bin to measure - run the device build first")
         return 1
+    # The image has to be this tree's image. A fit measured on a binary nothing rebuilt is a green about a file, and on
+    # 2026-12-23 that is exactly how a red on CI read green on the box: the local build/qareen.bin was four days old.
+    built = (ROOT / "build" / "qareen.bin").stat().st_mtime
+    newest, where = newest_source()
+    if newest and built < newest:
+        print("NOT RUN: check_image_fit: build/qareen.bin was written %s and %s was written %s, so the image is not "
+              "this tree's - a fit measured on a stale binary is a green about a file nothing rebuilt. Build it, or "
+              "copy the device build's qareen.bin to build/."
+              % (__import__("time").strftime("%Y-%m-%d %H:%M", __import__("time").localtime(built)), where,
+                 __import__("time").strftime("%Y-%m-%d %H:%M", __import__("time").localtime(newest))))
+        return 2
     rows, ab = fit_table()
     if not rows:
         print("check_image_fit: FAIL host/tests/board-fit-table.txt is missing or empty - a check with no boards "
