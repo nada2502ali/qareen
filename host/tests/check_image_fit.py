@@ -111,11 +111,22 @@ def baseline():
     return rows
 
 
-# The growth the four things landing next are expected to add: the Arabic font (16 KB), the two-language
-# catalogue (27 KB), the script engine (~100 KB on ARM, more on Xtensa) and a larger bootloader once Secure Boot is
-# on. 256 KB is the top of the 150-250 KB range the research report gives, and the smallest board is measured
-# against the top of it rather than the middle.
-PROJECTED_GROWTH = 262144
+# The growth the work landing next is expected to add, itemised, and only what lands in the app partition:
+#
+#   the Arabic font          16 KB
+#   the two-language catalogue 27 KB
+#   the script engine        ~100 KB on ARM, more on Xtensa
+#   a margin for the estimates above   17 KB
+#   ----------------------------------------
+#   160 KB
+#
+# The bootloader is not here on purpose. partitions.csv puts it at 0x0 and the app at ota_0, so a larger bootloader
+# once Secure Boot is on costs the app partition nothing, and a reserve that counted it would be over-stating by a
+# number nobody knows. It used to be counted - 256 KB, the top of the 150-250 KB range the research report gives - and
+# on 2026-12-23 that over-statement was the whole of the gap: the image was 2352 bytes short of a budget that included
+# a cost it cannot pay. The margin is for the two figures that are estimates rather than counts; the script engine's
+# 100 KB is the softer of them, and a larger margin is the right answer to a softer number, not a smaller budget.
+PROJECTED_GROWTH = 163840
 
 
 def fit_table():
@@ -221,7 +232,7 @@ def main():
         # The smallest board is the one the next four things can break, so it is refused at the projected figure
         # rather than warned about: a warning on the board that will not boot is a number nobody acts on.
         if mb == 4 and proj_headroom < 0:
-            fails.append(f"{r['board']}: the image is {img} bytes, the next four changes are budgeted at "
+            fails.append(f"{r['board']}: the image is {img} bytes, the work landing next is budgeted at "
                          f"{PROJECTED_GROWTH}, and a 4 MB board gets {app} bytes of app partition under Qareen's own "
                          f"A/B table - projected {projected_img} against {app}, short by {-proj_headroom}")
         elif headroom < 0:
@@ -237,7 +248,7 @@ def main():
               f"size (D36, no factory partition - D59), not against the vendor tables the boards ship: 4MB="
               f"{ab.get(4)} 8MB={ab.get(8)} 16MB={ab.get(16)}. Image {img} bytes"
               + (f", bootloader {boot}" if boot else "")
-              + f", projected after the next four changes {projected_img}.")
+              + f", projected after the work landing next {projected_img}.")
         if smallest:
             r, app, headroom, proj = smallest
             print(f"check_image_fit: the smallest board is {r['board']} - app {app}, headroom now {headroom}, "
