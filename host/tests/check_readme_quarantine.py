@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The reader looking at the gates badge can see what the badge does not measure.
 
-A green gates badge says the workflow passed. It does not say that three gates inside that run are quarantined - parked
+A green gates badge says the workflow passed. It does not say that four gates inside that run are quarantined - parked
 on recorded conditions, neither passing nor blocking - and a surface that reports a state it did not measure is the
 defect this repository has spent the day on. So the README carries one plain sentence under the badges, and this check
 holds it to the runner's own table: the same gates, the same rows, the same date.
 
-The same three must be in docs/GATES.md with their return conditions, because a quarantine that lives only in a dict is
+The same four must be in docs/GATES.md with their return conditions, because a quarantine that lives only in a dict is
 a debt with no date, which is how a parked gate quietly stops being anyone's problem.
 
   python3 host/tests/check_readme_quarantine.py
@@ -85,7 +85,7 @@ def main():
             ok((ROOT / ".github" / "workflows" / b).exists(),
                "README.md points a badge at %r and no such workflow exists" % b)
 
-    # And the same three in the table a reader reaches when they want the conditions.
+    # And the same four in the table a reader reaches when they want the conditions.
     gates = GATES.read_text()
     ok("## Quarantined gates" in gates, "docs/GATES.md has no section recording the quarantined gates")
     section = gates.split("## Quarantined gates", 1)[-1]

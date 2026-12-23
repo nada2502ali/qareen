@@ -13,6 +13,10 @@ queue to be discovered by a nightly count: on 2026-12-20 the fixer stopped corre
 and nothing was assigned after it, so two half-done items sat untouched for four days while the queue's own
 record was the only thing that knew.
 
+**The batch of 2026-12-23** is written up in `docs/AUDIT/batch-2026-12-23.md`: the first end-to-end read of the
+149-gate set, the ten gates that could not pass, what each was actually reading, and the guards that replaced
+them. Read it before touching a checker.
+
 **Read this first:** nothing in this tree has run on hardware. Every claim below is compile-verified or render-verified, and the two are labelled. Where a fact can only come from a board, it is listed under *Fragile places* as unverified rather than stated.
 
 ## Next wave, first item: the six permission-store stub rows
