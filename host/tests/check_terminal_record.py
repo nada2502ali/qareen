@@ -38,6 +38,41 @@ TYPING_BOARD = "cardputer"
 SILENT_BOARD = "t-embed-cc1101"
 
 
+def name_failures(names):
+    """What is wrong with the names the probe reports, if anything.
+
+    The name is the writer's, not the page's: hb_evidence.c files a record as <stem>-<16 hex of the digest>.json, and
+    the harness stub models that naming since 52eff6ea. This check read every suffix as the page naming its record
+    wrongly, so a correct page and a correct stub together produced a red. The shape is held now, and two different
+    bodies are still held to two different files."""
+    bad = []
+    for what, nm in zip(("run", "refusal"), names):
+        if not re.fullmatch(r"terminal-[0-9a-f]{16}\.json", nm):
+            bad.append(f"the {what} record was filed as {nm!r}, and the writer files <stem>-<16 hex>.json")
+    if len(names) == 2 and names[0] == names[1]:
+        bad.append("the run record and the refusal record were filed under one name - two records of different "
+                   "bytes are two files, or the second write is a second copy of the first")
+    return bad
+
+
+def selftest():
+    """The two shapes this assertion exists for, planted, so the check is known to fail when the tree is wrong."""
+    cases = [
+        (["terminal-0123456789abcdef.json", "terminal-fedcba9876543210.json"], 0, "the writer's own naming"),
+        (["terminal", "terminal"], 3, "the page's stem alone, as before 52eff6ea: two names with no digest, and "
+                                                    "one name for two records"),
+        (["terminal-0123456789abcdef.json", "terminal-0123456789abcdef.json"], 1, "one name for two records"),
+    ]
+    failed = 0
+    for names, want, what in cases:
+        got = name_failures(names)
+        if len(got) != want:
+            failed += 1
+            print(f"FAIL selftest: {what} produced {len(got)} failure(s), want {want}: {got}")
+    print(f"check_terminal_record selftest: {len(cases)} case(s), {failed} failed")
+    return 1 if failed else 0
+
+
 def probe(board):
     env = dict(os.environ)
     env.pop("HB_ALLOW_DIRTY", None)
@@ -48,6 +83,8 @@ def probe(board):
 
 
 def main():
+    if "--selftest" in sys.argv[1:]:
+        return selftest()
     verbose = "--verbose" in sys.argv[1:]
     if not RENDER.exists():
         print("check_terminal_record: FAIL there is no render binary - run make render; a check that runs "
@@ -81,9 +118,12 @@ def main():
                                  f"command would be the same bytes, and the writer files identical bytes once")
         if rb == fb:
             fails.append("the run record and the refusal record are the same bytes - one of them is not a record")
-    names = set(re.findall(r"^shellprobe\|(?:run|refused) file='([^']*)'", out, re.M))
-    if names and names != {"terminal"}:
-        fails.append(f"the records were filed under {sorted(names)}, not under 'terminal'")
+    # The name is the writer's, not the page's: hb_evidence.c files a record as <stem>-<16 hex of the digest>.json, and
+    # the harness stub models that naming since 52eff6ea. This read every suffix as the page naming its record wrongly,
+    # so a correct page and a correct stub together produced a red. The shape is held now, and two different bodies are
+    # still held to two different files.
+    names = re.findall(r"^shellprobe\|(?:run|refused) file='([^']*)'", out, re.M)
+    fails.extend(name_failures(names))
     # The other direction: a board whose input layer cannot type must not draw the field, and the chip must still
     # file its record. A page that offers an input the device cannot fulfil is the defect Q722 closed.
     src, sout = probe(SILENT_BOARD)
@@ -102,8 +142,9 @@ def main():
         for f in fails:
             print(f"check_terminal_record: FAIL {f}")
         return 1
-    print("check_terminal_record: the terminal's run and its refusal both reach the evidence writer, filed "
-          "under 'terminal', each carrying the boot, the uptime and a counter so two runs are two records")
+    print("check_terminal_record: the terminal's run and its refusal both reach the evidence writer, filed under "
+          "the writer's <stem>-<16 hex>.json, each carrying the boot, the uptime and a counter so two runs are two "
+          "records")
     return 0
 
 

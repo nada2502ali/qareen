@@ -12,7 +12,8 @@ to be the row count:
 
   * components/qareen/src/ui/screen_caps.c   hb_caps_counts_line(), the line the capability page draws;
   * components/qareen/src/core/hb_console_readonly.c   the console's `info` line;
-  * components/qareen/src/net/hb_web.c   the JSON the web page reads.
+  * components/qareen/src/net/hb_web_status.c   the JSON the web page reads, built in the file the handler
+    calls and the host suite parses (the format lived in hb_web.c until the two unread keys got a reader).
 
 What it does not cover, said here rather than implied: it reads the format strings and the calls that fill them, so
 it sees which buckets a surface prints and not whether the picture or the JSON came out right. The frames gate holds
@@ -90,13 +91,14 @@ def check_web(src):
     """The web page's JSON: five named buckets and the row count."""
     m = re.search(r'\\"claims\\":\{(.*?)\}', src, re.S)
     if not m:
-        return ["components/qareen/src/net/hb_web.c has no \"claims\" object in its status JSON, so the web page's "
-                "buckets were not read"]
+        return ["components/qareen/src/net/hb_web_status.c has no \"claims\" object in its status JSON, so the web "
+                "page's buckets were not read"]
     keys = re.findall(r'\\"(\w+)\\":%u', m.group(1))
     want = tuple(s.lower() for s in STATES)
     bad = []
     if tuple(keys) != want + ("rows",):
-        bad.append("components/qareen/src/net/hb_web.c: the claims object names %s and the register's five states "
+        bad.append("components/qareen/src/net/hb_web_status.c: the claims object names %s and the register's five "
+                   "states "
                    "plus the row count are %s" % (", ".join(keys) or "nothing", ", ".join(want + ("rows",))))
     return bad
 
@@ -105,7 +107,7 @@ def main():
     surfaces = [
         ("components/qareen/src/ui/screen_caps.c", check_screen_caps),
         ("components/qareen/src/core/hb_console_readonly.c", check_console),
-        ("components/qareen/src/net/hb_web.c", check_web),
+        ("components/qareen/src/net/hb_web_status.c", check_web),
     ]
     bad, read_n = [], 0
     for rel, fn in surfaces:

@@ -73,7 +73,10 @@ def main():
             bad += 1
             refused += 1
             continue
-        runs = [t for t in ro["texts"] if t["t"] == ROW]
+        # The record's texts list carries the container objects as well as the runs since 7bacbcd1 (the containment
+        # rule needs them), so indexing every entry read the first container as a run and raised KeyError - a crash
+        # pretending to be a result. The assertion is unchanged: every run of the row is on the page and visible.
+        runs = [t for t in ro["texts"] if t.get("t") == ROW]
         if not runs:
             print(f"check_rostate {board}: an unhealthy case shows no {ROW} row at all")
             bad += 1
@@ -88,7 +91,7 @@ def main():
             print(f"check_rostate {board}: {err}")
             bad += 1
             continue
-        if [t for t in ok["texts"] if t["t"] == ROW]:
+        if [t for t in ok["texts"] if t.get("t") == ROW]:
             print(f"check_rostate {board}: a healthy case still carries a {ROW} row")
             bad += 1
             continue
@@ -99,7 +102,7 @@ def main():
             print(f"check_rostate {board}: {err}")
             bad += 1
             continue
-        notes = [t for t in none["texts"] if t["t"].startswith("No case has been opened")]
+        notes = [t for t in none["texts"] if (t.get("t") or "").startswith("No case has been opened")]
         if not notes:
             print(f"check_rostate {board}: a device with no case open says nothing about it")
             bad += 1
