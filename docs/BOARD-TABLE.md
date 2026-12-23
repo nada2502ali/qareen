@@ -92,7 +92,7 @@ Not in this manifest: radio GDO0, radio SW0, radio SW1, IR TX, IR RX.
 ## LilyGo T-Display S3 (`t-display-s3`)
 
 - panel: ST7789_I80 170x320
-- flash: 16 MB (wiki.lilygo.cc t-display-s3 specification table, "Flash | 16MB", read 2026-12-22)
+- flash: not in the catalogue MB
 - PSRAM: 8 MB
 - input: SERIAL
 - devices: SD | BATTERY
