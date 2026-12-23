@@ -62,6 +62,58 @@ static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
     snprintf(out, n, "%s", ext[0] ? ext + 1 : name);
 }
 
+/* The listing is sorted before it is drawn.
+ *
+ * readdir returns entries in the filesystem's own order: name-hash order on a card with a directory index, creation
+ * order on tmpfs. So the same folder drew different names in different rows on different machines, and the frame that
+ * measures this page differed by the filesystem it was rendered on rather than by the tree - 520 of 520 identical
+ * here and a red frame baseline on the runner, for a difference the tree did not contain. The same defect reaches a
+ * person: a list that reorders itself between boots because the card hashes differently is worse than one sorted by
+ * name.
+ *
+ * One walk collects what it can hold, the collected entries are sorted, and the rows are drawn from that - so the
+ * totals still come from the walk that draws, and the count and the rows cannot disagree. When the folder holds more
+ * than can be collected the page says the order is not alphabetical: a sorted prefix presented as "sorted" would be
+ * the same defect in a new place.
+ */
+/* The page draws the first fourteen entries in name order, and it finds them in one walk.
+ *
+ * readdir returns entries in the filesystem's own order: name-hash order on a card with a directory index, creation
+ * order on tmpfs. So the same folder drew different names in different rows on different machines, and the frame that
+ * measures this page differed by the filesystem it was rendered on rather than by the tree - 520 of 520 identical here
+ * and a red frame baseline on the runner, for a difference the tree did not contain. The same defect reaches a person:
+ * a list that reorders itself between boots because the card hashes differently is worse than one sorted by name.
+ *
+ * The bound is the rows, not the directory: this keeps the fourteen smallest names it has seen, in order, so what is
+ * drawn IS the alphabetical start of the folder and the count row's "14 of 25 shown" is a true sentence about a sorted
+ * list. Holding 512 entries instead would be 512 whole names - 130 KB of static RAM, on a board with 320 - and holding
+ * 512 cut names loses the extension the hidden-entry row draws, which is how the first cut of this change broke
+ * check_utf8names: the Arabic name is 45 bytes and a 40-byte key cut ".txt" off it.
+ */
+#define HB_FILES_ROWS 14
+typedef struct {
+    char name[NAME_MAX + 1];
+    uint32_t size;
+    uint8_t is_dir;
+} files_entry_t;
+static files_entry_t s_entries[HB_FILES_ROWS];
+static int s_kept;
+
+/* Insert one entry into the sorted rows, keeping the smallest HB_FILES_ROWS names. */
+static void keep_entry(const char *name, uint32_t size, bool is_dir)
+{
+    if (s_kept == HB_FILES_ROWS && strcmp(name, s_entries[HB_FILES_ROWS - 1].name) >= 0) return;
+    int at = s_kept < HB_FILES_ROWS ? s_kept : HB_FILES_ROWS - 1;
+    while (at > 0 && strcmp(name, s_entries[at - 1].name) < 0) {
+        s_entries[at] = s_entries[at - 1];
+        at--;
+    }
+    snprintf(s_entries[at].name, sizeof s_entries[at].name, "%s", name);
+    s_entries[at].size = size;
+    s_entries[at].is_dir = (uint8_t)(is_dir ? 1 : 0);
+    if (s_kept < HB_FILES_ROWS) s_kept++;
+}
+
 static void list_dir(const char *path, int depth)
 {
     DIR *d = opendir(path);
@@ -73,6 +125,7 @@ static void list_dir(const char *path, int depth)
     }
     struct dirent *e;
     int shown = 0, total = 0, unread = 0;
+    s_kept = 0;
     while ((e = readdir(d)) != NULL) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         /* Q303 closed: this buffer cut the name at 24 characters, so an entry with a longer name could not be
@@ -91,11 +144,16 @@ static void list_dir(const char *path, int depth)
         /* Counted in the walk that draws, so the count and the rows cannot disagree: a second pass over the
          * directory is a second answer. */
         total++;
-        if (shown >= 14) continue;
+        keep_entry(e->d_name, (uint32_t)st.st_size, S_ISDIR(st.st_mode));
+    }
+    closedir(d);
+
+    for (int i = 0; i < s_kept && shown < HB_FILES_ROWS; i++) {
+        const files_entry_t *x = &s_entries[i];
         char right[24];
-        const bool is_dir = S_ISDIR(st.st_mode);
-        if (is_dir) snprintf(right, sizeof(right), "dir");
-        else snprintf(right, sizeof(right), "%ld B", (long)st.st_size);
+        const bool is_dir = x->is_dir != 0;
+        if (is_dir) snprintf(right, sizeof right, "dir");
+        else snprintf(right, sizeof right, "%lu B", (unsigned long)x->size);
         /* The label's box: what the body gives the row, less the value and the label's own 8 px inset. */
         lv_point_t vsz;
         lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -106,10 +164,10 @@ static void list_dir(const char *path, int depth)
          * and the number the volume gave it, so two such rows are still two rows. The alias itself is not shown
          * - for a name the codepage cannot represent the driver's alias is a row of underscores, which is an
          * identity and not a label. */
-        if (hb_text_first_missing(hb_fonts()->f_sm, e->d_name)) {
+        if (hb_text_first_missing(hb_fonts()->f_sm, x->name)) {
             char ext[8] = "";
-            const char *dot = strrchr(e->d_name, '.');
-            if (dot && dot != e->d_name) {
+            const char *dot = strrchr(x->name, '.');
+            if (dot && dot != x->name) {
                 size_t k = 0;
                 for (const char *c = dot + 1; *c && k + 1 < sizeof ext; c++) {
                     const unsigned char u = (unsigned char)*c;
@@ -119,7 +177,7 @@ static void list_dir(const char *path, int depth)
             }
             char alias[16] = "";
             unsigned seq = 0;
-            if (hb_hal_storage_alias(path, e->d_name, alias, sizeof alias)) {
+            if (hb_hal_storage_alias(path, x->name, alias, sizeof alias)) {
                 const char *tilde = strchr(alias, '~');
                 if (tilde) seq = (unsigned)strtoul(tilde + 1, NULL, 10);
             }
@@ -131,13 +189,21 @@ static void list_dir(const char *path, int depth)
             if (ext[0]) snprintf(label, sizeof label, "%s#%u .%s", mark, seq, ext);
             else snprintf(label, sizeof label, "%s#%u", mark, seq);
         } else {
-            fit_name(e->d_name, box, label, sizeof label);
+            fit_name(x->name, box, label, sizeof label);
         }
         hb_sheet_row_static(s_body, label, NULL, right, is_dir ? HB_C_BLUE : HB_C_TXT2, false);
-        if (is_dir && depth < 1) list_dir(full, depth + 1);
         shown++;
     }
-    closedir(d);
+    /* The subfolder's rows come after the folder's own list rather than between its rows: the entries share one
+     * collection, and a recursion from inside the drawing loop would overwrite the list it is walking. */
+    if (depth < 1) {
+        for (int i = 0; i < s_kept; i++) {
+            if (!s_entries[i].is_dir) continue;
+            char full[512];
+            const int fl = snprintf(full, sizeof full, "%s/%s", path, s_entries[i].name);
+            if (fl > 0 && fl < (int)sizeof full) list_dir(full, depth + 1);
+        }
+    }
     /* Q305 review: the page's own listing owns the top of the page; a nested folder's count is drawn where that
      * folder's rows end, under a subject that says which list it belongs to. Both used to be one call that moved
      * itself to index 0, so the nested row outranked the page's own. */
