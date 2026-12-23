@@ -1,4 +1,5 @@
 #include "hb_web.h"
+#include "hb_web_status.h"
 #include "hb_netmgr.h"
 #include "hb_sys.h"
 #include "hb_claims.h"
@@ -54,7 +55,7 @@ typedef struct { uint32_t total, since_line, logged_ms; } refusal_count_t;
  * to describe an attack on the access point. Three conditions, three statuses, three counts: a token that did not
  * match is 401 and is the attack count; a token that matched and a thing this device will not do is 403; a
  * request this server cannot read is 400. The prose was always right; the status line is what a client reads. */
-static refusal_count_t s_refused_token, s_refused_perm, s_refused_bad;
+static refusal_count_t s_refused_token, s_refused_perm, s_refused_bad, s_refused_body;
 
 static esp_err_t refuse(httpd_req_t *r, const char *status, const char *why, refusal_count_t *c)
 {
@@ -116,30 +117,20 @@ static esp_err_t index_get(httpd_req_t *r)
 static esp_err_t status_get(httpd_req_t *r)
 {
     if (!token_ok(r)) return deny_token(r, "token required");
-    const hb_sys_state_t *st = hb_sys_state();
     /* N7: four buckets and no total. The register has five states - ABSENT has nine rows - so this object omitted
      * nine rows and the four numbers did not add up to the register, with nothing on the client side to say so. The
      * size goes beside the buckets, so a reader can check the sum.
      *
-     * The buffer is sized from the format's worst case rather than from a run that happened to fit: the literal
-     * bytes are 191, and the widest values are board 24, device 24, fw 12, rules 12, parser 12, uptime 10, heap 10,
-     * clock 16, clock_set 5, six counts of 5, xfer 5 - 165 - so 356 bytes plus the NUL, under 384. */
+     * The object is built in hb_web_status.c, which has no ESP-IDF dependency: until a host test could parse the body
+     * nothing in the tree read the fifth bucket or the total, and a field with no reader is the decay check_fields
+     * exists to stop. The buffer's size is argued there, beside the format it is sized from. */
     char b[384];
-    snprintf(b, sizeof b,
-             "{\"board\":\"%s\",\"device\":\"%s\",\"fw\":\"%s\",\"rules\":\"%s\",\"parser\":\"%s\","
-             "\"uptime_s\":%lu,\"heap_low_kb\":%lu,\"clock\":\"%s\",\"clock_set\":%s,"
-             "\"claims\":{\"proven\":%u,\"unproven\":%u,\"unverified\":%u,\"refused\":%u,\"absent\":%u,"
-             "\"rows\":%u},"
-             "\"xfer\":%s}\n",
-             st->board, st->device_id, HB_FW_VERSION, HB_RULES_VERSION, HB_PARSER_VERSION,
-             (unsigned long)st->uptime_s, (unsigned long)st->heap_low_kb, st->clock_src,
-             st->clock_set ? "true" : "false",
-             (unsigned)hb_claim_count_state(HB_CAP_PROVEN), (unsigned)hb_claim_count_state(HB_CAP_UNPROVEN),
-             (unsigned)hb_claim_count_state(HB_CAP_UNVERIFIED), (unsigned)hb_claim_count_state(HB_CAP_REFUSED),
-             (unsigned)hb_claim_count_state(HB_CAP_ABSENT), (unsigned)HB_CLAIM_COUNT,
-             hb_netmgr_xfer_enabled() ? "true" : "false");
+    const size_t len = hb_web_status_body(b, sizeof b, hb_sys_state(), hb_netmgr_xfer_enabled() ? 1 : 0);
+    if (len == 0)
+        return refuse(r, "500 Internal Server Error", "the status body did not fit the buffer it is built in",
+                      &s_refused_body);
     httpd_resp_set_type(r, "application/json");
-    httpd_resp_send(r, b, (ssize_t)strlen(b));
+    httpd_resp_send(r, b, (ssize_t)len);
     return ESP_OK;
 }
 

@@ -1,30 +1,30 @@
-# counts: device=22 offdevice=4 none=34 unknown=15
+# counts: device=23 offdevice=7 none=34 unknown=14
 # Q321 closed/Q532 closed: event, before and after moved from none to offdevice when check_scope_record.py landed - the checker
 # reads them, and fails when a transition writes no record or a record carries one state instead of two. A field a
 # checker refuses to let go missing has a reader.
+absent|offdevice|read by host/tests/test_web_status.c: the fifth claim bucket, and the suite holds the five to the total
 after|offdevice|read by host/tests/check_scope_record.py: a transition record whose after is missing fails the gate
-origin|offdevice|read by host/tests/check_scope_record.py: what asked for the transition - console, mission-screen, token, operator or expiry - and a record without it fails the gate
-before|offdevice|read by host/tests/check_scope_record.py: the state the transition came from, the other half of the pair
-event|offdevice|read by host/tests/check_scope_record.py: which transition this is, and a writer that stops carrying it fails the gate
 anchor|none|dead: the literal is "none" at the format string, so the field cannot carry information
 assessment|none|reader never built, and it cannot be consumed until the scope id it copies is fixed
 authority|none|reader never built
+before|offdevice|read by host/tests/check_scope_record.py: the state the transition came from, the other half of the pair
 board|unknown|the web status body, served to a client outside this tree
 boot|none|reader never built: the field exists because a client could not tell, and there is still no client
 boot_id|unknown|read by nobody, not even the boot path
 bytes|none|reader never built: compare it to the size on the card, which catches a truncated capture
 case|unknown|reader never built: a station consumes it to know it has the right directory, and the file is not chained, so consuming it proves nothing yet
+chain_note|device|the verifier's sentence beside that flag - on a verified open the check that passed, on the override the reason the operator gave - printed by the same command so the record says why
+chain_verified|device|read by the console's `case` command, which strstrs the case record for \"chain_verified\":false and prints how the case was opened
 claims|unknown|the web status body, served to a client outside this tree
 clock|none|reader never built, same
 clock_set|unknown|the web status body, served to a client outside this tree
 count|device|chain.json, parsed at hb_evidence.c:201 - the chain is the one thing the device checks
-chain_verified|device|read by the console's `case` command, which strstrs the case record for \"chain_verified\":false and prints how the case was opened
-chain_note|device|the verifier's sentence beside that flag - on a verified open the check that passed, on the override the reason the operator gave - printed by the same command so the record says why
 decision|none|reader never built: the verdict is the whole point of the record
 device|unknown|the web status body, served to a client outside this tree
 effect|none|reader never built: the pair with effect_name is what makes a record legible without the firmware enum
 effect_name|none|reader never built, same pair as effect
 effect_ran|none|reader never built: split from observed so a reviewer can tell "it happened and nobody watched" from "it did not happen", and no reader makes the distinction
+event|offdevice|read by host/tests/check_scope_record.py: which transition this is, and a writer that stops carrying it fails the gate
 file|device|the index line, parsed at hb_evidence.c:476 and :909; in metadata the audit calls it consume, and nothing compares it to the artifact name
 files|unknown|the web status body, served to a client outside this tree
 free_kb|none|reader never built, after "unknown" is expressible in the field
@@ -38,28 +38,6 @@ monotonic_ms|none|reader never built: with time_unix it orders two records writt
 ms|none|reader never built: verify could refuse a record whose ms goes backwards
 n|none|reader never built: compare it against the chain length at that line, which is the check that would catch a spliced index
 name|unknown|reader never built, and it is in the file that is not chained
-observed|none|reader never built, the other half of the same split
-operator|none|reader never built, same
-outcome|none|reader never built: the effect record outcome
-parser|none|dead in the index line and in metadata, kept in case.json
-proof|none|reader never built
-proof_kind|none|reader never built, and this is the field a recipient misreads as "did not happen"
-proven|unknown|the web status body, served to a client outside this tree
-refused|unknown|the web status body, served to a client outside this tree
-rules|none|dead in the index line and in metadata - three copies of one fact - and kept in case.json, where the audit says a station consumes it
-schema|none|reader never built: a reader that does not know the version cannot parse the rest
-scope|none|reader never built, same
-sha256|device|the index line, parsed at hb_evidence.c:909; the metadata copy has no reader and nothing compares the two
-source|none|reader never built: the only field that says which app produced the record
-target|none|reader never built: a question an incident review asks first
-time_source|none|reader never built: it says whether the time can be trusted
-time_unix|none|reader never built: the operator timeline is the first question asked of a bundle
-token|none|reader never built, same
-unit|none|reader never built
-unproven|unknown|the web status body, served to a client outside this tree
-unverified|unknown|the web status body, served to a client outside this tree
-uptime_s|unknown|read by nobody, not even the boot path
-xfer|unknown|the web status body, served to a client outside this tree
 nvs:ap_pass|device|the AP password, read at hb_netmgr.c:34
 nvs:ap_token|device|the AP token, read at hb_netmgr.c:33
 nvs:case|device|the open case, read by hb_trust.c and hb_evidence.c:366
@@ -74,7 +52,31 @@ nvs:log_persist|device|the PERSIST switch, read at hb_log.c:111 by hb_log_init()
 nvs:motion|device|read by the settings page and hb_ui.c:106
 nvs:sta_ssid|none|dead: stored at hb_netmgr.c:157, hb_netmgr.c:165, cleared or overwritten, and never read back - not through the config layer and not by any other API in the tree
 nvs:trust.fp|device|read at hb_trust.c:155
-nvs:trust.when|device|the date this device was taken on first use, read by the mission page for the line it draws while no owner exists (Q590)
 nvs:trust.id|device|read at hb_trust.c:157
 nvs:trust.pem|device|read at hb_trust.c:156 and :223
+nvs:trust.when|device|the date this device was taken on first use, read by the mission page for the line it draws while no owner exists (Q590)
 nvs:xfer_on|device|read at hb_netmgr.c:73
+observed|none|reader never built, the other half of the same split
+operator|none|reader never built, same
+origin|offdevice|read by host/tests/check_scope_record.py: what asked for the transition - console, mission-screen, token, operator or expiry - and a record without it fails the gate
+outcome|none|reader never built: the effect record outcome
+parser|none|dead in the index line and in metadata, kept in case.json
+proof|none|reader never built
+proof_kind|none|reader never built, and this is the field a recipient misreads as "did not happen"
+proven|unknown|the web status body, served to a client outside this tree
+refused|unknown|the web status body, served to a client outside this tree
+rows|offdevice|read by host/tests/test_web_status.c: the total the five buckets are held to, and the register's own row count
+rules|none|dead in the index line and in metadata - three copies of one fact - and kept in case.json, where the audit says a station consumes it
+schema|none|reader never built: a reader that does not know the version cannot parse the rest
+scope|none|reader never built, same
+sha256|device|the index line, parsed at hb_evidence.c:909; the metadata copy has no reader and nothing compares the two
+source|none|reader never built: the only field that says which app produced the record
+target|none|reader never built: a question an incident review asks first
+time_source|none|reader never built: it says whether the time can be trusted
+time_unix|none|reader never built: the operator timeline is the first question asked of a bundle
+token|none|reader never built, same
+unit|none|reader never built
+unproven|unknown|the web status body, served to a client outside this tree
+unverified|unknown|the web status body, served to a client outside this tree
+uptime_s|unknown|read by nobody, not even the boot path
+xfer|offdevice|read by host/tests/test_web_status.c: the transfer switch the handler passes in, and the suite holds both values to the body it gets
