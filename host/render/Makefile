@@ -11,7 +11,7 @@ SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ..
 SRC_HOST := stubs.c stubs_time.c stub_sha256.c main_render.c ../../host/port/rtos_host.c ../../host/port/hb_host_display.c
 SRC_BOOT := ../../components/qareen/src/core/hb_boottrust_card.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_boottrust.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
-vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/ui/fonts ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
+vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/ui/fonts ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/src/net ../../components/qareen/interfaces ../../components/qareen/boards .
 
 HOST_INCS := -I../../build/esp-idf/qareen/gen -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL) -I$(MBED_SRC)/include
 # -w used to hide every warning here, so the host gate could not see a class the
