@@ -43,6 +43,37 @@ RETURN = re.compile(r"\breturn\s*;")
 # file, the stripped source line, why it is allowed to be silent. A site whose line is gone must be removed
 # from this list: a baseline that keeps entries nobody can find is a place findings retire into.
 BENIGN = [
+    # The seven the scan found on 2026-12-23, decided one at a time. Five are event filters on the object that owns the
+    # press, one is a pointer to an object the redraw deleted, one is a redraw whose rebuild is the work, and one is a
+    # refusal that draws its own sentence.
+    ("components/qareen/src/ui/hb_ui.c",
+     "if (s_back_obj && !lv_obj_is_valid(s_back_obj)) s_back_obj = NULL;",
+     "a pointer to an object a redraw deleted is cleared before it is used, and the function goes on to give the group "
+     "the new object: the state change is the line itself, so nothing a person pressed was abandoned"),
+    ("components/qareen/src/ui/hb_ui.c",
+     "if (lv_event_get_target(e) != s_notice) return;",
+     "a notice event from another object is not this handler's: the notice was not dismissed and no request to dismiss "
+     "it was dropped, the press belongs to the object that sent it"),
+    ("components/qareen/src/apps/app_csi.c",
+     "if (!s_shown || strcmp(s_shown, state) != 0) {",
+     "the word the head and the row show has changed, so the page is rebuilt and the rebuild is the whole of the work; "
+     "returning here is what redrawing on a change means, and the unchanged case falls through to writing the numbers"),
+    ("components/qareen/src/apps/app_nfc.c",
+     "if (hb_hal_radio_acquire(\"nfc-lab\", HB_RADIO_NFC, HB_EFFECT_RADIO_RX, 0, &lease) != HB_OK) {",
+     "the refusal is not silent: radio_not_taken() draws who holds the radio and why the poll could not run, and this "
+     "return is the sentence being shown rather than swallowed"),
+    ("components/qareen/src/apps/app_subghz.c",
+     "if (lv_event_get_target(e) != s_band) return;",
+     "an event from anything but the band selector is not a band change; the press belongs to the object that owns it "
+     "and its own handler runs"),
+    ("components/qareen/src/apps/app_subghz.c",
+     "if (lv_event_get_target(e) != s_gauge) return;",
+     "the same filter on the gauge: a press on the band selector must not be read as a gauge press, and the gauge's own "
+     "handler is the one that acts on it"),
+    ("components/qareen/src/apps/app_wifi.c",
+     "if (lv_event_get_target(e) != s_page) return;",
+     "a press on a row of the page is not a press on the page: the row's handler runs, and returning here keeps the "
+     "page's own press from firing twice"),
     ("components/qareen/src/ui/screen_home.c",
      "if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;",
      "an event filter on the sheet page's row: it runs on the two focus events and returns on every other one, which is "
