@@ -42,7 +42,12 @@ last=$(ls -t "${files[@]}" | head -1)
 # the summary described that step while the gate set, six lines earlier in the list, was the one that failed. The
 # failing log is the one whose recorded exit code is not zero; the newest log is only the fallback for a step that
 # records no codes at all.
-for f in $(ls -tr "${files[@]}"); do
+#
+# Newest failing first, not oldest: a step whose gate set failed writes its gate line into the gate set's own log, and
+# taking the oldest failing log made that log "the failing command" - so the reservation below spent a second copy of
+# the gate line on the context and the tail, and the target whose reasons a reader needs got no annotation at all. The
+# gate line is read out of every log by its own loop below; this one is choosing the command to show.
+for f in $(ls -t "${files[@]}"); do
   n=${f#"$log_dir"/ci-}; n=${n%.log}
   r=$(cat "$log_dir/ci-$n.rc" 2>/dev/null || echo "")
   if [ -n "$r" ] && [ "$r" != "0" ]; then last=$f; break; fi
@@ -123,7 +128,7 @@ if [ "$markers" -eq 0 ]; then
   # A command that printed six lines and no marker is a command a reader can be handed whole. The count alone says
   # "nothing to see here", which is what this run said about the one command that had failed.
   if [ "$total" -le 12 ]; then
-    echo "::error::the failing command printed $total line(s) and none is a failure marker, so here are all of them: $(sed -e 's/%/%25/g' -e 's/\r//g' "$last" | join)"
+    echo "::error::no failure-marker lines in the failing command's $total lines, so here are all of them: $(sed -e 's/%/%25/g' -e 's/\r//g' "$last" | join)"
   else
     echo "::error::(no failure-marker lines in the failing command's $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
   fi
