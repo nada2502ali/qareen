@@ -46,9 +46,47 @@ NON_DEVICE = {"cs", "dc", "sclk", "mosi", "rst", "bl", "user_key", "pwr_en", "ra
 
 DEVICE_PINS_FIELDS = {p for pins in DEVICE_PINS.values() for p in pins}
 
+PROFILE = ROOT / "components/qareen/boards/hb_board_profile.h"
+INT_TYPES = {"int16_t", "uint16_t", "int", "int8_t", "uint8_t", "int32_t", "uint32_t"}
+
+
+def pin_fields():
+    """The manifest keys that are pins: the members hb_board_profile.h declares as integers.
+
+    This check read every key in a manifest as a pin field unless a hand-written list said otherwise, so the three fields
+    40e92e24 added with their citations - src, panel_controller, psram_mb - came out as pins belonging to no device. The
+    shape comes from the header now, the same way tools/boardgen.py takes it: a citation is a string, a controller name is
+    a string, a RAM size is a number the profile has no member for, and none of the three is a pin. A field added to a
+    manifest and to the struct is still held to a device, which is the whole point of the check."""
+    import re
+    text = PROFILE.read_text(encoding="utf-8")
+    m = re.search(r"typedef struct \{(.*?)\} hb_board_profile_t;", text, re.S)
+    if not m:
+        raise SystemExit("check_board_pins_complete: hb_board_profile.h has no hb_board_profile_t struct - the shape "
+                         "of a pin was not read")
+    body = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)
+    body = re.sub(r"//[^\n]*", "", body)
+    out = set()
+    for decl in body.split(";"):
+        decl = decl.strip()
+        if not decl or "(" in decl:
+            continue
+        mm = re.match(r"^(?:const\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\*?\s*(.+)$", decl)
+        if not mm or mm.group(1) not in INT_TYPES:
+            continue
+        for part in mm.group(2).split(","):
+            name = part.strip().split("[")[0].replace("*", "").strip()
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                out.add(name)
+    if not out:
+        raise SystemExit("check_board_pins_complete: hb_board_profile_t parsed to no integer members - the shape of a "
+                         "pin was not read")
+    return out
+
 
 def main():
     bad = 0
+    pins = pin_fields()
     files = sorted(MANIFESTS.glob("*.json"))
     if not files:
         print("check_board_pins_complete: no manifests under %s" % MANIFESTS)
@@ -78,7 +116,7 @@ def main():
                 owned.update(DEVICE_PINS["HB_DEV_SD_SDMMC"])
                 continue
             owned.update(DEVICE_PINS.get(dev, []))
-        for k in keys:
+        for k in sorted(keys & pins):
             # Q775: a field present with -1 is a pin this board says it does not have, not a claim about a device - the
             # safe board carries "sd_cs": "-1" precisely to say there is no card. Only a pin with a value is a claim.
             if k in DEVICE_PINS_FIELDS and str(m[k]).strip() in ("", "-1"):
