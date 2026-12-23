@@ -43,7 +43,11 @@ static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
 {
     lv_point_t sz;
     lv_txt_get_size(&sz, name, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    if (box <= 0 || sz.x <= box) { snprintf(out, n, "%s", name); return; }
+    /* The precision is the destination, not the source: the device build compiles with
+     * -Werror=format-truncation, and with fit_name inlined into a caller that hands it a field inside a larger
+     * object, GCC sizes the source at the whole object and refuses the copy. A copy that cannot exceed the
+     * destination cannot truncate. */
+    if (box <= 0 || sz.x <= box) { snprintf(out, n, "%.*s", (int)(n - 1), name); return; }
     const char *dot = strrchr(name, '.');
     char ext[8] = "";
     size_t stem = strlen(name);
@@ -57,9 +61,9 @@ static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
         char t[FIT_MAX];
         snprintf(t, sizeof t, "%.*s...%s", (int)keep, name, ext);
         lv_txt_get_size(&sz, t, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (sz.x <= box) { snprintf(out, n, "%s", t); return; }
+        if (sz.x <= box) { snprintf(out, n, "%.*s", (int)(n - 1), t); return; }
     }
-    snprintf(out, n, "%s", ext[0] ? ext + 1 : name);
+    snprintf(out, n, "%.*s", (int)(n - 1), ext[0] ? ext + 1 : name);
 }
 
 /* The listing is sorted before it is drawn.
