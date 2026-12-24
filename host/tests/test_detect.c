@@ -422,6 +422,52 @@ int main(void)
         rn = hb_detect_feed_raw(fr, 26, -50, 6, 1100u, raw, 4);
         CHECK(rn == 0, "raw: one deauth is a frame, not a finding");
 
+        // C38: a deauth flood is classified by address 1 and by the Protected Frame bit, and the finding carries
+        // both. Broadcast is all ones; a targeted burst names one client; a protected burst is an attempt clients on
+        // an 802.11w network ignore, which is a different sentence from one that worked.
+        hb_detect_reset();
+        static const uint8_t tx[6] = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 };
+        for (int i = 0; i < 8; i++) {
+            uint8_t d[26];
+            memset(d, 0, sizeof d);
+            d[0] = 0xC0;                                // deauth
+            memset(&d[4], 0xFF, 6);                     // address 1: broadcast
+            memcpy(&d[10], tx, 6);                      // address 2: the transmitter
+            memcpy(&d[16], bssB, 6);                    // address 3: the BSS
+            d[24] = 7;                                  // reason code
+            rn = hb_detect_feed_raw(d, 26, -50, 6, 2000u + (uint32_t)i * 100u, raw, 4);
+            for (size_t k = 0; k < rn; k++) {
+                if (raw[k].rule != HB_RULE_DEAUTH) continue;
+                int all_ones = 1, same_tx = 1;
+                for (int b = 0; b < 6; b++) {
+                    if (raw[k].dst[b] != 0xFF) all_ones = 0;
+                    if (raw[k].src[b] != tx[b]) same_tx = 0;
+                }
+                CHECK(all_ones, "C38: a broadcast deauth carries address 1 as the destination");
+                CHECK(same_tx, "C38: the finding names the transmitter, not the BSS");
+                CHECK(raw[k].reason_top[0] == 7, "C38: the finding carries the reason code");
+                CHECK(!raw[k].protected_frame, "C38: an unprotected burst is not marked protected");
+            }
+        }
+
+        // The same burst with the Protected Frame bit set reads as protected: the clients ignore it, and a page that
+        // said it disconnected them would be reporting a different event.
+        hb_detect_reset();
+        for (int i = 0; i < 8; i++) {
+            uint8_t d[26];
+            memset(d, 0, sizeof d);
+            d[0] = 0xC0;
+            d[1] = 0x40;                                // the Protected Frame bit in the second octet
+            memset(&d[4], 0xFF, 6);
+            memcpy(&d[10], tx, 6);
+            memcpy(&d[16], bssB, 6);
+            d[24] = 7;
+            rn = hb_detect_feed_raw(d, 26, -50, 6, 4000u + (uint32_t)i * 100u, raw, 4);
+            for (size_t k = 0; k < rn; k++)
+                if (raw[k].rule == HB_RULE_DEAUTH)
+                    CHECK(raw[k].protected_frame, "C38: a protected burst is marked protected");
+        }
+
         // A frame whose element declares more bytes than the frame holds must stop
         // the walk, not read past it.
         memset(fr, 0, sizeof fr);

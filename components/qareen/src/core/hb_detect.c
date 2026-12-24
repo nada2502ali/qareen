@@ -429,6 +429,9 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
             : (sev == HB_SEV_ALERT ? (ncodes == 1 ? HB_CONF_HIGH : HB_CONF_MEDIUM) : HB_CONF_LOW);
     o->blind = pmf == HB_PMF_REQUIRED;
     o->count = n;
+    memcpy(o->src, f->src, 6);
+    memcpy(o->dst, f->dst, 6);
+    o->protected_frame = f->protected_frame;
     o->window_ms = W_DEAUTH_MS;
     o->radio = 0;
     o->chan = f->chan;
@@ -709,6 +712,8 @@ size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t ch
     fr.chan = chan;
     memcpy(fr.bssid, f + 16, 6);             // address 3
     memcpy(fr.src, f + 10, 6);               // address 2
+    memcpy(fr.dst, f + 4, 6);                // address 1
+    fr.protected_frame = (fc & 0x4000u) != 0; // the Protected Frame bit
 
     size_t body = 36;                        // after the fixed fields of a beacon
     switch (sub) {

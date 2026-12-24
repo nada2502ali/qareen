@@ -49,6 +49,13 @@ typedef struct {
     uint8_t reason;               // deauth/disassoc reason code
     uint8_t bssid[6];
     uint8_t src[6];
+    /* C38: address 1, the receiver. On a deauth it is what tells a broadcast flood (all ones) from one aimed at a
+     * single client, which is the first thing a person asks about a disconnection. */
+    uint8_t dst[6];
+    /* C38: the Protected Frame bit of the frame control field. A deauth on a network with 802.11w is protected, and a
+     * protected burst is an attempt the clients ignore rather than one that worked - the page must not say the second
+     * thing about the first. */
+    bool protected_frame;
     uint8_t ssid_len;
     char ssid[33];
     uint8_t sec;                  // hb_sec_t
@@ -84,6 +91,9 @@ typedef struct {
     uint16_t other_chan;          // the channel the other BSSID was heard on
     uint32_t gap_ms;              // time between the two sightings
     uint8_t bssid[6];
+    uint8_t src[6];               // the transmitter that sent the frames counted
+    uint8_t dst[6];               // address 1 of the newest one: all ones is broadcast
+    bool protected_frame;         // 802.11w: an attempt clients ignore, not one that worked
     char ssid[33];
     uint8_t reason_top[3];        // up to three reason codes, most frequent first
     uint16_t reason_n[3];
