@@ -60,6 +60,13 @@ Two things, deliberately separate:
   crosses WATCH upward. It re-arms when the window falls back below the threshold. A second flood is a second finding;
   a sustained flood is one finding, not a stream of them.
 
+This split already exists and is not the app's to rebuild: `hb_detect.c` keeps `edge_armed` per rule, sets it false on
+the crossing and re-arms it when the window falls back, so `hb_detect_feed_raw()` returns one deauth finding per
+crossing and none while the flood continues. The app consumes that finding; what it adds is what the finding does not
+carry - the destination address (broadcast or targeted), the Protected Frame bit, and the transmitter - and the window
+the page draws. Read out of `hb_detect.c` on 2026-12-24 rather than assumed; if the engine's rule changes, the app's
+page follows it rather than a second copy of it.
+
 The edge carries what the record needs: the window it measured, the counts, the dominant reason code, broadcast or
 targeted, protected or not, and the transmitters, bounded and counted.
 
@@ -80,7 +87,7 @@ answer it by choosing.
 
 ## The claim row
 
-A new row, C36, `DEAUTH WATCH`, decision BUILT, evidence NONE, confirmation NONE, needs "monitor mode on the radio,
+A new row, C38, `DEAUTH WATCH`, decision BUILT, evidence NONE, confirmation NONE, needs "monitor mode on the radio,
 which the arbiter has to grant", why: "`hb_hal_wifi_promiscuous()` hands management frames to app_deauth.c, which counts
 and classifies subtypes 12 and 10 over a rolling window and sends nothing." The row is checkable in the same way C29 is:
 the prose names the call and the app, and check_claim_prose holds it to the rule that a row names no board, no pin and no
@@ -93,7 +100,7 @@ radio part.
 | `deauth-watch` (new host suite) | the detector driven with synthetic frames: a burst fires one finding, a second burst fires a second, a sustained flood stays one, a window with no frames reads UNMEASURED, a protected burst is flagged as an attempt | each case proved by removing the rule it covers |
 | `defense-dwell` | the page's caveat sentence against the dwell constant | unchanged |
 | `ui-copy` | no source identifier, no 5 GHz on the glass | the coverage sentence is the plant |
-| `claim-prose` | C36's prose | a board or pin named in it fails |
+| `claim-prose` | C38's prose | a board or pin named in it fails |
 | `frames` | the page on five boards, in all three states | a state drawn from a state the app cannot reach fails |
 
 ## What it must never do
