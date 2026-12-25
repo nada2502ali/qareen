@@ -67,3 +67,4 @@ app-terminal | one row 32 px past the body on the cardputer, reached by the driv
 30-ble | the BLE page on the 135 px panel is one row taller than its body: the count and the empty state fill it, and the stop row is 32 px below the fold
 31-ble-stopped | the same page after the scan is stopped, the same 32 px below the fold on the 135 px panel
 07-settings-end | the settings sheet scrolled to its foot: the build's version sentence sits 735 px below the cardputer's fold, 657 below the t-deck's and 595 below the 170 px panels' - the scene exists to show the line there, and the sheet's own region travels back to the top
+app-deauth | the watch's six rows and its coverage line on a body that holds four on the 170 px and 240 px boards: the last two are one scroll away, and the state word and its sentence sit in the band above the body, so the page's verdict is never the part that scrolled
