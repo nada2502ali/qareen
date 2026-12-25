@@ -19,8 +19,15 @@ name: pages
 # artifact itself. The release job in build.yml dispatches this workflow on main
 # after it publishes, so a tag still ends in a deployed site.
 on:
-  push:
-    branches: [ main ]
+  # Q10: this job is admitted by the gates' conclusion, not by a clock. It used to fire on the same push as the gates and
+  # poll for them forty times thirty seconds apart; on 4b8b8d81 the host job took 16m49s, the wait ran out first, and the
+  # job failed the commit with "nothing says this commit passed" about a run that finished green. A wait shorter than the
+  # job it waits for reports a verdict it never received. Now the gates' own completion starts this workflow and the job's
+  # condition below admits only a success on main. A manual dispatch has no conclusion to read, so it keeps a wait and says
+  # in its own words that it is one.
+  workflow_run:
+    workflows: [ gates ]
+    types: [ completed ]
   workflow_dispatch:
 
 permissions:
@@ -35,21 +42,48 @@ concurrency:
 
 jobs:
   deploy:
+    # workflow_run fires for every branch and every conclusion; this admits one thing: the gates concluded success for a
+    # push to main. A manual dispatch is admitted unconditionally because a person asked for it, and its own wait refuses
+    # a commit whose gates are red before it publishes anything.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-22.04
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      # The site is a claim about a commit, and until this step existed it was a claim the gates had not made: pages.yml
-      # and gates.yml both fire on a push to main and neither knows about the other, so a commit whose gates failed
-      # still published. This asks the API for the gates run on this commit and refuses to publish until it is green -
-      # the badge, the site and main are then the same statement. It waits rather than racing: the two runs start
-      # together and the gates take longer than the site.
-      - name: refuse to publish a commit the gates have not passed
+      # Q10: the site is a claim about a commit, and the claim is now the gates' own conclusion. Under the workflow_run
+      # trigger this step reads that conclusion - it does not race it - and then checks that main is still the commit the
+      # gates passed, because a newer push owns the site and publishing the older commit over it would be a page about a
+      # tree nobody is looking at.
+      - name: read the gates' conclusion
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            conclusion="${{ github.event.workflow_run.conclusion }}"
+            sha="${{ github.event.workflow_run.head_sha }}"
+            echo "the gates run ${{ github.event.workflow_run.id }} on $sha concluded '${conclusion}'"
+            if [ "$conclusion" != "success" ]; then
+              echo "::error::the gates on $sha concluded '${conclusion}', so the site is not published from it."
+              exit 1
+            fi
+            head=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                   "${{ github.api_url }}/repos/${{ github.repository }}/commits/main" | jq -r .sha)
+            if [ "$head" != "$sha" ]; then
+              echo "::error::main is at $head and the gates passed on $sha, so this run does not publish: the newer commit's own gates run owns the site."
+              exit 1
+            fi
+            echo "the gates passed on $sha and main is still at it; publishing"
+            exit 0
+          fi
+
+          # Manual dispatch: there is no conclusion to read, so this is a wait, and it says so. Its failure is about the
+          # wait and not about the commit, which is the sentence the old version got wrong.
           api="${{ github.api_url }}/repos/${{ github.repository }}/actions/workflows/gates.yml/runs?head_sha=${{ github.sha }}"
           for i in $(seq 1 40); do
             if ! json=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
@@ -78,8 +112,7 @@ jobs:
                 ;;
             esac
           done
-          echo "::error::the gates on ${{ github.sha }} had not finished after 20 minutes, so nothing says this commit passed and the site is not published."
-          exit 1
+          echo "::error::this was a manual dispatch, so there was no conclusion to read: the wait ended after 20 minutes with the gates on ${{ github.sha }} still not completed. Nothing was published, and that says nothing about the commit - dispatch this workflow again once its gates have finished."
 
       - uses: actions/checkout@v5
         with:
