@@ -4722,3 +4722,19 @@ defect. Before a red is left standing, the person who saw it says what it is: a 
 row, a decision with a row, or a fixture that cannot reach the state it asserts, with the
 evidence for that third answer. A red left unattributed is a red that will still be there
 next month, and by then everyone will agree it is somebody else's.
+
+## D154 - the checks before a commit are the checks CI runs, in CI's form, on the tree about to be pushed
+
+Written on 2026-12-25, after the third time in one day that a commit passed every check run before it and went red on
+CI: the callers gate, then the register gate, then the device build, each caught by a check nobody had run. The list
+that failed was "the three build targets", and the lesson is not that the list needed a fourth entry. A list of
+targets that grows every time CI teaches us a new one is always one behind, because the thing that runs on the push is
+the whole set, not the part someone remembered. The three targets were a proxy for the host set and the device build;
+the proxy is what failed, not the effort behind it.
+
+So: before a commit, run what CI will run, in the form CI runs it, on the tree that is about to be pushed. That is
+`python3 host/tools/gates/run.py --all` for the host set - not the two or three gates that happen to touch the change -
+and the device build (`gen_build.py` into a configured build directory, then `idf.py build`) whenever the change
+reaches a device source. A change that cannot run a check locally says which check it could not run and why, in the
+commit message, rather than reporting green over it. The cost is minutes; the alternative is a red main that teaches
+the next session the same lesson, which is what this row exists to stop.
