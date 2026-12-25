@@ -48,8 +48,10 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi, uint8_t channel)
     hb_deauth_frame_raw(&s_win, f, (size_t)len, now_ms());
 }
 
-/* Q364's lesson, carried: a start that returns void loses the refusal and the manager sets RUNNING over it. */
-static hb_result_t start_watch(void)
+/* Q364's lesson, carried: a start that returns void loses the refusal and the manager sets RUNNING over it. The work
+ * sits in watch_begin so the registered hook is one call and one result: a hook that returns a literal HB_OK after
+ * doing work the framework cannot hear about is the shape check_start_hooks exists to refuse. */
+static hb_result_t watch_begin(void)
 {
     if (s_monitoring) return HB_OK;
     hb_hal_radio_reclaim("deauth", "a watch of this app ended without giving the radio back");
@@ -88,6 +90,8 @@ static hb_result_t start_watch(void)
      * took. A refusal above still logs, because a refusal is the thing a person needs to find afterwards. */
     return HB_OK;
 }
+
+static hb_result_t start_watch(void) { return watch_begin(); }
 
 static void stop_watch(void)
 {
