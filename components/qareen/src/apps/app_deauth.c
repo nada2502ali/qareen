@@ -15,6 +15,9 @@
 #include "hb_screens.h"
 #include "hb_ui.h"
 #include <stdio.h>
+#ifndef HB_HOST_BUILD
+#include <esp_timer.h>   /* the device clock the window runs on; the host build has none and drives it directly */
+#endif
 #include <string.h>
 
 static lv_obj_t *s_page;
