@@ -240,12 +240,29 @@ def main(argv):
 
     # A dropped run is covered when a later commit in this window has a verdict and the device paths are identical
     # between the two. Later means earlier in `shas`, which is newest first.
+    def verdict_of(sha):
+        """The verdict on one commit, read once and kept. Excused commits are not skipped here: a commit that changed
+        nothing the device build compiles still has a device-build job, and its verdict is exactly what covers a dropped
+        run earlier in the window."""
+        if sha in judged:
+            return judged[sha]
+        try:
+            runs = get("%s/repos/%s/commits/%s/check-runs?per_page=100" % (API, repo, sha), token)
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
+            return None
+        for c in runs.get("check_runs", []):
+            if c.get("name") == WANT_JOB:
+                judged[sha] = c.get("status") == "completed" and c.get("conclusion") in VERDICTS
+                return judged[sha]
+        judged[sha] = False
+        return False
+
     still_missing = []
     for sha, why in missing:
         later = shas[:shas.index(sha)]
         cover = None
         for cand in later:
-            if not judged.get(cand):
+            if not verdict_of(cand):
                 continue
             try:
                 diff = get("%s/repos/%s/compare/%s...%s" % (API, repo, sha, cand), token)
