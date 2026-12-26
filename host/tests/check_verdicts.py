@@ -28,6 +28,16 @@ The facts come from the commit's own check-runs endpoint, never from a regex ove
 that JSON matches fields across two objects and produces a verdict out of two different runs, which is how a false
 "completed success" was nearly reported by hand before this file existed.
 
+**The commit this run is judging (amended 2026-12-26).** The gate read `device-build` on the commit the run was
+judging and required it to have concluded, which is a race with a sibling job: device-build takes about four minutes and
+the host job between sixteen and twenty-six, so the answer depended on which finished first. It was green on 10556621
+and red on 9953b334 with the same tree shape, and its own words on the red one - "a commit with no verdict is not a
+commit that passed" - were a verdict about a run that was still going. A gate that is always red on a fresh commit
+teaches a reader to ignore the line and takes the honest reds with it. So for the commit named by `GITHUB_SHA` and no
+other, a `device-build` that has not concluded is stated as what it is - this run is the verdict it is waiting for -
+and is not counted as missing. Every other commit in the window still needs a concluded verdict, and a `device-build`
+that concluded with something that is not a verdict is still missing on every commit, including this one.
+
 Without a token there is nothing to read, and this exits 2 with NOT RUN in its own words rather than passing quietly:
 a gate that cannot reach GitHub must not look green. It therefore shows as UNRUN in a local run, which is the honest
 answer to "was the device build verified for this commit" on a box that cannot ask.
@@ -87,14 +97,37 @@ def selftest():
         (["README.md", "docs/GATES.md"], False, "two documents"),
         (["docs/DECISIONS.md", "components/qareen/src/ui/hb_ui.c"], True, "a document and a source file"),
     ]
+    # The exception, both ways: the commit this run is judging may still be waiting for its own device-build, and no
+    # other commit may be excused for that reason, and no commit may be excused once the job has concluded.
+    run = "aa" * 20
+    exceptions = [
+        (run, "in_progress", run, True, "the commit this run is judging, job still running"),
+        (run, "queued", run, True, "the commit this run is judging, job queued"),
+        ("bb" * 20, "in_progress", run, False, "an older commit, job still running"),
+        (run, "completed", run, False, "the commit this run is judging, job concluded"),
+        (run, "in_progress", "", False, "no run is judging anything here"),
+    ]
     bad = 0
     for paths, want, what in cases:
         got = needs_run(paths)
         ok = got == want
         print("  %-40s %-34s %s" % (what, "needs a run" if want else "excused", "ok" if ok else "FAIL"))
         bad += 0 if ok else 1
-    print("check_verdicts selftest: %d case(s), %d failed" % (len(cases), bad))
+    for sha, status, running, want, what in exceptions:
+        got = awaiting_this_run(sha, status, running)
+        ok = got == want
+        print("  %-40s %-34s %s" % (what, "awaiting this run" if want else "still missing", "ok" if ok else "FAIL"))
+        bad += 0 if ok else 1
+    print("check_verdicts selftest: %d case(s), %d failed" % (len(cases) + len(exceptions), bad))
     return 1 if bad else 0
+
+
+def awaiting_this_run(sha, status, running):
+    """True when this is the commit the current run is judging and its device-build has not concluded yet.
+
+    The one exception, and it is narrow on purpose: only the commit this run is running on, only while the job is
+    unfinished. A concluded job that is not a verdict is never excused, on any commit."""
+    return bool(running) and sha == running and status != "completed"
 
 
 def not_run(why):
@@ -139,7 +172,9 @@ def main(argv):
 
     missing = []
     excused = []
+    awaiting = []
     needed = 0
+    running = os.environ.get("GITHUB_SHA", "")
     for sha in shas:
         try:
             detail = get("%s/repos/%s/commits/%s" % (API, repo, sha), token)
@@ -159,7 +194,10 @@ def main(argv):
             if c.get("name") == WANT_JOB:
                 job = c
                 break
-        if job is None:
+        status = "absent" if job is None else job.get("status")
+        if awaiting_this_run(sha, status, running):
+            awaiting.append(sha[:8])
+        elif job is None:
             missing.append((sha, "no %s job on the commit" % WANT_JOB))
         elif job.get("status") != "completed":
             missing.append((sha, "%s is %s, not concluded" % (WANT_JOB, job.get("status"))))
@@ -179,6 +217,9 @@ def main(argv):
               "that SHA, or fix why its run never concluded")
         return 1
 
+    if awaiting:
+        print("check_verdicts: %s is the commit this run is judging and its %s has not concluded yet, so this run is "
+              "the verdict it is waiting for - stated, not counted as a pass" % (", ".join(awaiting), WANT_JOB))
     print("check_verdicts: %d of the last %d commit(s) on %s change what a device build compiles and carry a %s "
           "verdict; %d excused as docs, register, site or manifest%s" %
           (needed, len(shas), repo, WANT_JOB, len(excused),
