@@ -44,6 +44,12 @@ size_t hb_seal_plain_size(size_t sealed_len);
 /* Seal `len` bytes into `out` (`out_cap` >= hb_seal_size(len)). key_id names the key; the nonce is random. */
 hb_seal_result_t hb_seal(uint32_t key_id, const uint8_t *plain, size_t len, uint8_t *out, size_t out_cap);
 
+/* Whether this build has a key for that id at all. The writer asks before it builds a record, because a record says in
+ * its own bytes how it is vouched for and that word has to be decided before the bytes are hashed (Q652 part 3). It
+ * answers the same way hb_seal() would: the host build's test key answers for its one id, and on a device with no eFuse
+ * HMAC key the answer is false - which is a fact about provisioning, not a failure. */
+bool hb_seal_key_present(uint32_t key_id);
+
 /* Open a container. On success `plain` holds the bytes and `*plain_len` the length; the caller's buffer must be
  * hb_seal_plain_size(sealed_len) bytes. A failure leaves no plaintext behind. */
 hb_seal_result_t hb_seal_open(const uint8_t *sealed, size_t sealed_len, uint8_t *plain, size_t plain_cap,

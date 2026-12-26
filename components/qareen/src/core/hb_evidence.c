@@ -7,6 +7,7 @@
 #include "freertos/semphr.h"
 #include "hb_store.h"
 #include "hb_record.h"
+#include "hb_seal.h"
 #include "hb_seal_key.h"
 #include "hb_hal.h"
 #include "hb_time.h"
@@ -695,16 +696,23 @@ static hb_result_t write_artifact_atomic(const char *path, const void *data, siz
  * orphan Q126 exists to prevent. A second argument list is the defect; there is one now. */
 static int meta_format(char *out, size_t cap, const char *file, size_t len, const char *sha,
                        const char *source_app, long time_unix, const char *time_source,
-                       unsigned long long mono_ms)
+                       unsigned long long mono_ms, bool sealed)
 {
+    /* Q652 part 3: how this record is vouched for is a field inside the bytes the chain hashes, not a word a page adds
+     * afterwards. "sealed" means a key on this device signed it; "none" means nothing did, and the reason is the fixed
+     * word a reader can branch on. A record cannot be relabelled after the fact without breaking the chain. */
     return snprintf(out, cap,
                 "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
                 "\"assessment\":\"%s\",\"unit\":\"%s\",\"case\":\"%s\","
                 "\"time_unix\":%ld,\"time_source\":\"%s\","
-                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
+                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"seal\":\"%s\"%s%s%s,"
+                "\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 file, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
                 unit_id(), s_case, time_unix, time_source, mono_ms,
+                sealed ? "sealed" : "none",
+                sealed ? "" : ",\"seal_why\":\"not provisioned\"",
+                "", "",
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
 }
 
@@ -778,6 +786,10 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * the write both go through meta_format(), so the bound is the length of the record the card will receive. */
     char dir[64], path[128], sha[HB_EVIDENCE_SHA_CAP];
     uint8_t digest[32];
+    /* Asked before the record is built, because the record says in its own bytes how it is vouched for. A device with
+     * no eFuse HMAC key writes an unsealed record that says so; it is not a refusal any more, and no test key reaches
+     * this path (the host build's test key is a host fixture and answers hb_seal_key_present() there). */
+    const bool can_seal = hb_seal_key_present(HB_SEAL_KEY_ID);
     mbedtls_sha256((const unsigned char *)data, len, digest, 0);
     hex(digest, 32, sha, sizeof(sha));
     char fname[HB_EVIDENCE_NAME_CAP];
@@ -793,7 +805,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     const long t = (long)hb_time_unix();
     const unsigned long long mono_ms = (unsigned long long)(esp_timer_get_time() / 1000);
     {
-        const int need = meta_format(NULL, 0, fname, len, sha, source_app, t, tsrc, mono_ms);
+        const int need = meta_format(NULL, 0, fname, len, sha, source_app, t, tsrc, mono_ms, can_seal);
         if (need <= 0 || (size_t)need >= HB_CHAIN_RECORD_MAX) {
             HB_LOGE("evidence", "record refused before any write: metadata would need %d bytes",
                     need);
@@ -807,7 +819,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * exactly the shape Q126 was closed at the pre-flight. Two measurements of one record can disagree (Q370 closed); one
      * build cannot disagree with itself, so the bytes that are bounded here are the bytes that get written. */
     char meta[HB_CHAIN_RECORD_MAX];
-    const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms);
+    const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms, can_seal);
     if (mlen <= 0 || (size_t)mlen >= sizeof meta) {
         HB_LOGE("evidence", "record refused before any write: the metadata could not be built");
         return evidence_done(HB_ERR);
@@ -929,15 +941,21 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         HB_LOGE("evidence", "record refused: %u bytes is too long to seal", (unsigned)mlen);
         return evidence_done(HB_ERR_UNRECORDED);
     }
-    {
+    /* Q652 part 3: a device with no key writes the record's own bytes, which say "seal":"none" and why. A seal that
+     * fails for any other reason is still a refusal - the line between a stated limit and a defect. */
+    const uint8_t *rec = (const uint8_t *)meta;
+    size_t rec_len = (size_t)mlen;
+    if (can_seal) {
         const hb_record_result_t sr = hb_record_seal(HB_SEAL_KEY_ID, (const uint8_t *)meta, (size_t)mlen,
                                                      sealed, sizeof sealed);
         if (sr != HB_RECORD_OK) {
             HB_LOGE("evidence", "record refused: %s (%s)", hb_record_result_name(sr), hb_record_seal_reason());
             return evidence_done(HB_ERR_UNRECORDED);
         }
+        rec = sealed;
+        rec_len = slen;
     }
-    const hb_result_t mr = write_artifact_atomic(mpath, sealed, slen);
+    const hb_result_t mr = write_artifact_atomic(mpath, rec, rec_len);
     if (mr != HB_OK) { HB_LOGE("evidence", "metadata write failed %s", mpath); return evidence_done(mr); }
 
     // Chain before the index claims the record exists: an artifact that is listed
@@ -965,7 +983,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
             return evidence_done(hr);
         }
     }
-    hb_result_t cr = hb_chain_append(&s_chain, sealed, slen);
+    hb_result_t cr = hb_chain_append(&s_chain, rec, rec_len);
     if (cr != HB_OK) {
         (void)case_hw_set(s_chain.count);   /* the append did not happen, so neither did the count */
         HB_LOGE("evidence", "chain append failed (%d)", (int)cr);

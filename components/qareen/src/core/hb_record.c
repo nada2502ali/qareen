@@ -39,12 +39,34 @@ hb_record_kind_t hb_record_kind(const uint8_t *bytes, size_t len)
     return HB_RECORD_KIND_UNKNOWN;
 }
 
+/* Q652 part 3: a record nothing sealed is still a record when it says so in its own bytes. The rule is "this record
+ * says what it is", not "this file is JSON": the fragment is the one meta_format() writes, and a plaintext body without
+ * it is refused by name exactly as before. Nothing here vouches for the bytes - the caller gets the kind with them and
+ * every surface says NOT SEALED - and a plaintext record can never be mistaken for a sealed one, because the sealed
+ * kind is decided by the magic and not by this field. */
+static bool says_unsealed(const uint8_t *b, size_t n)
+{
+    static const char frag[] = "\"seal\":\"none\"";
+    const size_t fl = sizeof frag - 1;
+    if (!b || n < fl) return false;
+    for (size_t i = 0; i + fl <= n; i++) if (memcmp(b + i, frag, fl) == 0) return true;
+    return false;
+}
+
 hb_record_result_t hb_record_accept(const uint8_t *bytes, size_t len, uint8_t *body, size_t body_cap,
                                     size_t *body_len, uint32_t *key_id_out)
 {
     switch (hb_record_kind(bytes, len)) {
     case HB_RECORD_KIND_SEALED: return hb_record_open(bytes, len, body, body_cap, body_len, key_id_out);
-    case HB_RECORD_KIND_PLAINTEXT: if (body_len) *body_len = 0; return HB_RECORD_ERR_PLAINTEXT;
+    case HB_RECORD_KIND_PLAINTEXT:
+        if (!says_unsealed(bytes, len) || !body || body_cap < len) {
+            if (body_len) *body_len = 0;
+            return HB_RECORD_ERR_PLAINTEXT;
+        }
+        memcpy(body, bytes, len);
+        if (body_len) *body_len = len;
+        if (key_id_out) *key_id_out = 0;   /* no key id: nothing was sealed */
+        return HB_RECORD_OK;
     case HB_RECORD_KIND_UNKNOWN: break;
     }
     if (body_len) *body_len = 0;

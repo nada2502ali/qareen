@@ -90,6 +90,12 @@ static bool random_nonce(uint8_t out[HB_SEAL_NONCE_LEN])
     return ok;
 }
 
+bool hb_seal_key_present(uint32_t key_id)
+{
+    uint8_t k[HB_SEAL_KEY_LEN];
+    return key_for(key_id, k) == HB_SEAL_OK;
+}
+
 hb_seal_result_t hb_seal(uint32_t key_id, const uint8_t *plain, size_t len, uint8_t *out, size_t out_cap)
 {
     if (!out || (!plain && len)) return HB_SEAL_ERR_LENGTH;
