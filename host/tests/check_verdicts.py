@@ -38,6 +38,15 @@ other, a `device-build` that has not concluded is stated as what it is - this ru
 and is not counted as missing. Every other commit in the window still needs a concluded verdict, and a `device-build`
 that concluded with something that is not a verdict is still missing on every commit, including this one.
 
+**A dropped run, covered by evidence (amended 2026-12-26).** A push that lands while another run is queued can have its
+own run dropped by the workflow's concurrency group, so a commit that changed device code ends with no run at all -
+23daeeeb, the unsealed-record commit, is one: `check-runs` and `actions/runs` both answer zero for it. That is the
+silence this gate exists for, so it stays red by default. But the question underneath is narrower than "did this commit
+have a run": it is whether any device code reached main without being built. When a later commit in the same window
+carries a concluded device-build verdict and the device paths are identical between the two - proved by a diff of those
+paths, not by ancestry, because ancestry says nothing about a revert in between - then that verdict covers the dropped
+commit, and the gate says so by name. A commit whose device changes are not in any later judged tree is still missing.
+
 Without a token there is nothing to read, and this exits 2 with NOT RUN in its own words rather than passing quietly:
 a gate that cannot reach GitHub must not look green. It therefore shows as UNRUN in a local run, which is the honest
 answer to "was the device build verified for this commit" on a box that cannot ask.
@@ -107,6 +116,13 @@ def selftest():
         (run, "completed", run, False, "the commit this run is judging, job concluded"),
         (run, "in_progress", "", False, "no run is judging anything here"),
     ]
+    coverage = [
+        (True, [], True, "a later verdict, no device path changed"),
+        (True, ["docs/DECISIONS.md"], True, "a later verdict, only a document changed"),
+        (True, ["components/qareen/src/core/hb_evidence.c"], False, "a later verdict, a source changed in between"),
+        (True, ["sdkconfig.t-deck"], False, "a later verdict, a board fragment changed in between"),
+        (False, [], False, "no later verdict, whatever the paths say"),
+    ]
     bad = 0
     for paths, want, what in cases:
         got = needs_run(paths)
@@ -118,8 +134,22 @@ def selftest():
         ok = got == want
         print("  %-40s %-34s %s" % (what, "awaiting this run" if want else "still missing", "ok" if ok else "FAIL"))
         bad += 0 if ok else 1
-    print("check_verdicts selftest: %d case(s), %d failed" % (len(cases) + len(exceptions), bad))
+    for has, paths, want, what in coverage:
+        got = covered_by_later(has, paths)
+        ok = got == want
+        print("  %-40s %-34s %s" % (what, "covered" if want else "still missing", "ok" if ok else "FAIL"))
+        bad += 0 if ok else 1
+    print("check_verdicts selftest: %d case(s), %d failed" % (len(cases) + len(exceptions) + len(coverage), bad))
     return 1 if bad else 0
+
+
+def covered_by_later(later_has_verdict, changed_paths):
+    """True when a later commit's verdict covers an earlier one: the later commit has a verdict and nothing the device
+    build compiles or reads differs between them.
+
+    The paths are the compare API's file list between the two commits, so a change that was reverted in between shows up
+    here and the coverage is refused - ancestry alone would have called the reverted commit covered."""
+    return bool(later_has_verdict) and not needs_run(changed_paths)
 
 
 def awaiting_this_run(sha, status, running):
@@ -173,6 +203,8 @@ def main(argv):
     missing = []
     excused = []
     awaiting = []
+    covered = []
+    judged = {}          # sha -> True when it carries a concluded device-build verdict
     needed = 0
     running = os.environ.get("GITHUB_SHA", "")
     for sha in shas:
@@ -195,6 +227,8 @@ def main(argv):
                 job = c
                 break
         status = "absent" if job is None else job.get("status")
+        has_verdict = job is not None and job.get("status") == "completed" and job.get("conclusion") in VERDICTS
+        judged[sha] = has_verdict
         if awaiting_this_run(sha, status, running):
             awaiting.append(sha[:8])
         elif job is None:
@@ -203,6 +237,29 @@ def main(argv):
             missing.append((sha, "%s is %s, not concluded" % (WANT_JOB, job.get("status"))))
         elif job.get("conclusion") not in VERDICTS:
             missing.append((sha, "%s concluded %s, which is not a verdict" % (WANT_JOB, job.get("conclusion"))))
+
+    # A dropped run is covered when a later commit in this window has a verdict and the device paths are identical
+    # between the two. Later means earlier in `shas`, which is newest first.
+    still_missing = []
+    for sha, why in missing:
+        later = shas[:shas.index(sha)]
+        cover = None
+        for cand in later:
+            if not judged.get(cand):
+                continue
+            try:
+                diff = get("%s/repos/%s/compare/%s...%s" % (API, repo, sha, cand), token)
+                changed = [f.get("filename", "") for f in diff.get("files", [])]
+            except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
+                return not_run("the diff between %s and %s could not be read (%s)" % (sha[:8], cand[:8], e))
+            if covered_by_later(True, changed):
+                cover = cand
+                break
+        if cover:
+            covered.append((sha[:8], cover[:8]))
+        else:
+            still_missing.append((sha, why))
+    missing = still_missing
 
     if needed == 0:
         print("check_verdicts: none of the last %d commit(s) on %s changes anything a device build compiles - "
@@ -217,6 +274,9 @@ def main(argv):
               "that SHA, or fix why its run never concluded")
         return 1
 
+    for dropped, by in covered:
+        print("check_verdicts: %s has no run of its own; %s carries a concluded %s verdict and the device paths are "
+              "unchanged between them, so that verdict covers it - named, not excused silently" % (dropped, by, WANT_JOB))
     if awaiting:
         print("check_verdicts: %s is the commit this run is judging and its %s has not concluded yet, so this run is "
               "the verdict it is waiting for - stated, not counted as a pass" % (", ".join(awaiting), WANT_JOB))
