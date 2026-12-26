@@ -1,4 +1,4 @@
-# counts: device=23 offdevice=7 none=34 unknown=14
+# counts: device=23 offdevice=7 none=36 unknown=14
 # Q321 closed/Q532 closed: event, before and after moved from none to offdevice when check_scope_record.py landed - the checker
 # reads them, and fails when a transition writes no record or a record carries one state instead of two. A field a
 # checker refuses to let go missing has a reader.
@@ -80,3 +80,5 @@ unproven|unknown|the web status body, served to a client outside this tree
 unverified|unknown|the web status body, served to a client outside this tree
 uptime_s|unknown|read by nobody, not even the boot path
 xfer|offdevice|read by host/tests/test_web_status.c: the transfer switch the handler passes in, and the suite holds both values to the body it gets
+seal|none|read by name, not by a reader this inventory can see: hb_record_accept() accepts a plaintext body only when it carries the literal seal:none, and the sealed kind is decided by the record magic - the field is what stops a record nothing signed being read as one that was
+seal_why|none|written and not yet read: the page and the export that must say NOT SEALED read it in the next step of Q652 part 3; until then the reason is in the bytes and nothing draws it
