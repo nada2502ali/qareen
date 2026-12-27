@@ -57,6 +57,23 @@ def _req(url, token, data=None, method=None):
         return json.loads(raw) if raw else {}
 
 
+def say(level, msg):
+    """Print a line the annotations endpoint can read without a token.
+
+    A job that concludes success leaves its log behind a token, so an outcome only in stdout is an outcome
+    nobody outside the runner can read - the same defect Q800 fixed for failures. A workflow command becomes
+    an annotation, and the annotations endpoint answers unauthenticated on a public repository."""
+    print(msg)
+    print("::%s::%s" % (level, msg.replace("\n", " ")))
+
+
+def _detail(e):
+    try:
+        return e.read().decode("utf-8", "replace")[:400]
+    except Exception:
+        return str(e)
+
+
 def missing_commits():
     """The commits check_verdicts would call missing, from check_verdicts itself."""
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -65,11 +82,11 @@ def missing_commits():
         out = subprocess.run([sys.executable, gate, "--list-missing"], cwd=root,
                              capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
-        print("dispatch_missing: check_verdicts could not be run (%s), so nothing was dispatched" % e)
+        say("error", "dispatch_missing: check_verdicts could not be run (%s), so nothing was dispatched" % e)
         return None
     if out.returncode != 0:
-        print("dispatch_missing: check_verdicts --list-missing exited %d, so nothing was dispatched; its own words:"
-              % out.returncode)
+        say("error", "dispatch_missing: check_verdicts --list-missing exited %d, so nothing was dispatched"
+            % out.returncode)
         for line in (out.stdout + out.stderr).strip().splitlines()[-6:]:
             print("  " + line)
         return None
@@ -80,23 +97,23 @@ def main():
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if not token or not repo:
-        print("dispatch_missing: no token or no repository in the environment, so nothing was dispatched - "
-              "this is not a pass, it is a repair that could not run")
+        say("error", "dispatch_missing: no token or no repository in the environment, so nothing was dispatched - "
+            "this is not a pass, it is a repair that could not run")
         return 0
     if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
         # A dispatched run is the answer to a missing verdict, not a place to look for more: it would walk the
         # same list, find its own target still queued, and stop - but the rule is worth stating rather than
         # relying on the skip below to make it harmless.
-        print("dispatch_missing: this run was dispatched, so it dispatches nothing - the next push's run picks "
-              "up whatever is still unjudged")
+        say("notice", "dispatch_missing: this run was dispatched, so it dispatches nothing - the next push's run "
+            "picks up whatever is still unjudged")
         return 0
 
     shas = missing_commits()
     if shas is None:
         return 0
     if not shas:
-        print("dispatch_missing: every device-changing commit in the window carries a verdict or is covered by "
-              "a later one; nothing to dispatch")
+        say("notice", "dispatch_missing: every device-changing commit in the window carries a verdict or is covered "
+            "by a later one; nothing to dispatch")
         return 0
 
     dispatched, skipped, failed = [], [], []
@@ -105,7 +122,7 @@ def main():
             runs = _req("%s/repos/%s/actions/workflows/%s/runs?head_sha=%s&per_page=1"
                         % (API, repo, WORKFLOW, sha), token)
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
-            failed.append((sha, "its runs could not be read (%s)" % e))
+            failed.append((sha, "its runs could not be read (%s)" % _detail(e)))
             continue
         if int(runs.get("total_count", 0)) > 0:
             skipped.append((sha, "a run already exists for it"))
@@ -114,20 +131,21 @@ def main():
             _req("%s/repos/%s/actions/workflows/%s/dispatches" % (API, repo, WORKFLOW), token,
                  data={"ref": sha}, method="POST")
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
-            failed.append((sha, "the dispatch was refused (%s)" % e))
+            failed.append((sha, "the dispatch was refused (%s)" % _detail(e)))
             continue
         dispatched.append(sha)
 
-    print("dispatch_missing: %d unjudged device-changing commit(s) in the window, at most %d dispatched per run"
-          % (len(shas), MAX_PER_RUN))
+    say("notice", "dispatch_missing: %d unjudged device-changing commit(s) in the window, at most %d dispatched "
+        "per run" % (len(shas), MAX_PER_RUN))
     for sha in dispatched:
-        print("  dispatched: %s" % sha)
+        say("notice", "dispatch_missing: dispatched %s" % sha)
     for sha, why in skipped:
-        print("  skipped:    %s  %s" % (sha, why))
+        say("notice", "dispatch_missing: skipped %s  %s" % (sha, why))
     for sha, why in failed:
-        print("  failed:     %s  %s" % (sha, why))
+        say("error", "dispatch_missing: failed %s  %s" % (sha, why))
     if len(shas) > MAX_PER_RUN:
-        print("  %d left for the next run: this one is bounded on purpose" % (len(shas) - MAX_PER_RUN))
+        say("notice", "dispatch_missing: %d left for the next run - this one is bounded on purpose"
+            % (len(shas) - MAX_PER_RUN))
     return 0
 
 
