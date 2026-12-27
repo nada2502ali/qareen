@@ -123,7 +123,27 @@ def selftest():
         (True, ["sdkconfig.t-deck"], False, "a later verdict, a board fragment changed in between"),
         (False, [], False, "no later verdict, whatever the paths say"),
     ]
+    # Two verdicts on one commit: the newest concluded one is the reading, in both directions, and the case
+    # names the run id so the line that reports it cannot be read as "whichever was found first".
+    doubles = [
+        ([{"name": WANT_JOB, "id": 1, "status": "completed", "conclusion": "failure", "started_at": "2026-12-27T14:00:00Z"},
+          {"name": WANT_JOB, "id": 2, "status": "completed", "conclusion": "success", "started_at": "2026-12-27T15:00:00Z"}],
+         True, 2, "an older failure and a newer success"),
+        ([{"name": WANT_JOB, "id": 1, "status": "completed", "conclusion": "success", "started_at": "2026-12-27T14:00:00Z"},
+          {"name": WANT_JOB, "id": 2, "status": "completed", "conclusion": "failure", "started_at": "2026-12-27T15:00:00Z"}],
+         True, 2, "an older success and a newer failure (judged, and it failed)"),
+        ([{"name": WANT_JOB, "id": 3, "status": "completed", "conclusion": "success", "started_at": "2026-12-27T14:00:00Z"},
+          {"name": WANT_JOB, "id": 4, "status": "in_progress", "conclusion": None, "started_at": "2026-12-27T15:00:00Z"}],
+         True, 3, "a success and a newer run still going"),
+    ]
     bad = 0
+    for runs, want, want_id, what in doubles:
+        job, concluded = latest_device_build({"check_runs": runs})
+        got = concluded is not None and concluded.get("conclusion") in VERDICTS
+        got_id = (concluded or job or {}).get("id")
+        ok = got == want and got_id == want_id
+        print("  %-40s %-34s %s" % (what, "run %s" % want_id, "ok" if ok else "FAIL (run %s)" % got_id))
+        bad += 0 if ok else 1
     for paths, want, what in cases:
         got = needs_run(paths)
         ok = got == want
@@ -139,8 +159,27 @@ def selftest():
         ok = got == want
         print("  %-40s %-34s %s" % (what, "covered" if want else "still missing", "ok" if ok else "FAIL"))
         bad += 0 if ok else 1
-    print("check_verdicts selftest: %d case(s), %d failed" % (len(cases) + len(exceptions) + len(coverage), bad))
+    print("check_verdicts selftest: %d case(s), %d failed"
+          % (len(cases) + len(exceptions) + len(coverage) + len(doubles), bad))
     return 1 if bad else 0
+
+
+def latest_device_build(runs):
+    """The newest concluded device-build check-run on a commit, and the newest one at all when none concluded.
+
+    A commit can carry more than one: the dispatcher creates a second run when the first was its own fault
+    (2026-12-27, a tag name with a slash in it reached the version stamp), and the second run's verdict is the
+    later reading of the same fact. Two verdicts standing at once is how a false one survives - so the newest
+    concluded one wins, the one before it is not consulted, and the line that names the commit names the run
+    id it read."""
+    cands = [c for c in runs.get("check_runs", []) if c.get("name") == WANT_JOB]
+    if not cands:
+        return None, None
+    def when(c):
+        return c.get("started_at") or c.get("completed_at") or ""
+    concluded = [c for c in cands if c.get("status") == "completed"]
+    newest = sorted(concluded or cands, key=when, reverse=True)[0]
+    return newest, (newest if concluded else None)
 
 
 def covered_by_later(later_has_verdict, changed_paths):
@@ -210,6 +249,7 @@ def main(argv):
     awaiting = []
     covered = []
     judged = {}          # sha -> True when it carries a concluded device-build verdict
+    judged_by = {}       # sha -> the check-run id that verdict was read from
     needed = 0
     running = os.environ.get("GITHUB_SHA", "")
     for sha in shas:
@@ -226,22 +266,21 @@ def main(argv):
             runs = get("%s/repos/%s/commits/%s/check-runs?per_page=100" % (API, repo, sha), token)
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
             return not_run("the check-runs for %s could not be read (%s)" % (sha[:8], e))
-        job = None
-        for c in runs.get("check_runs", []):
-            if c.get("name") == WANT_JOB:
-                job = c
-                break
+        job, concluded = latest_device_build(runs)
         status = "absent" if job is None else job.get("status")
         has_verdict = job is not None and job.get("status") == "completed" and job.get("conclusion") in VERDICTS
         judged[sha] = has_verdict
+        if job is not None:
+            judged_by[sha] = job.get("id")
         if awaiting_this_run(sha, status, running):
             awaiting.append(sha[:8])
         elif job is None:
             missing.append((sha, "no %s job on the commit" % WANT_JOB))
         elif job.get("status") != "completed":
-            missing.append((sha, "%s is %s, not concluded" % (WANT_JOB, job.get("status"))))
+            missing.append((sha, "%s is %s, not concluded (read run %s)" % (WANT_JOB, job.get("status"), job.get("id"))))
         elif job.get("conclusion") not in VERDICTS:
-            missing.append((sha, "%s concluded %s, which is not a verdict" % (WANT_JOB, job.get("conclusion"))))
+            missing.append((sha, "%s concluded %s, which is not a verdict (read run %s)"
+                            % (WANT_JOB, job.get("conclusion"), job.get("id"))))
 
     # A dropped run is covered when a later commit in this window has a verdict and the device paths are identical
     # between the two. Later means earlier in `shas`, which is newest first.
@@ -255,10 +294,11 @@ def main(argv):
             runs = get("%s/repos/%s/commits/%s/check-runs?per_page=100" % (API, repo, sha), token)
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
             return None
-        for c in runs.get("check_runs", []):
-            if c.get("name") == WANT_JOB:
-                judged[sha] = c.get("status") == "completed" and c.get("conclusion") in VERDICTS
-                return judged[sha]
+        job, concluded = latest_device_build(runs)
+        if job is not None and concluded is not None:
+            judged_by[sha] = concluded.get("id")
+            judged[sha] = concluded.get("conclusion") in VERDICTS
+            return judged[sha]
         judged[sha] = False
         return False
 
@@ -300,6 +340,9 @@ def main(argv):
               "that SHA, or fix why its run never concluded")
         return 1
 
+    for sha, job_id in sorted(judged_by.items()):
+        if sha[:8] not in excused and sha not in [m[0] for m in missing]:
+            print("check_verdicts: %s judged from run %s" % (sha[:8], job_id))
     for dropped, by in covered:
         print("check_verdicts: %s has no run of its own; %s carries a concluded %s verdict and the device paths are "
               "unchanged between them, so that verdict covers it - named, not excused silently" % (dropped, by, WANT_JOB))

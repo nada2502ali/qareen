@@ -19,6 +19,14 @@ Two conditions, both about not making it worse:
               concluded. Without this, two runs finishing at once would dispatch the same sha twice, and a
               dispatched run's own dispatch step would see its target still queued and dispatch it again.
 
+The first tag this ever made was `verdict/37659333` and it was removed on 2026-12-27, by hand, with the
+owner's word: the slash reached the version stamp, the device build stopped before it started, and the run
+left a failed verdict on a commit whose only fault was the name of the ref it was judged from. A false fact
+about the repository standing in the record is worse than the deletion, so the tag is gone, the run it made
+stays on the sha, and the name is `verdict-<short sha>` from here on. The check that decides whether to
+dispatch is per tag, not per sha, so a run on a ref we no longer use cannot block the commit from being
+judged again.
+
 A dispatched run has to be created with a branch or a tag as its ref, never a bare sha, so the commit that
 needs judging gets a tag of its own - `verdict-<short sha>` - and the run is dispatched on that. The tag
 points at the commit, so the run's head_sha is that commit and its device-build verdict attaches to it,
