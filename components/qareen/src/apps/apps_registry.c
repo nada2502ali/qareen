@@ -12,6 +12,7 @@ void hb_app_logs_register(void);
 void hb_app_monitor_register(void);
 void hb_app_defense_register(void);
 void hb_app_deauth_register(void);
+void hb_app_rogueap_register(void);
 void hb_app_mission_register(void);
 void hb_app_recon_register(void);
 void hb_app_settings_register(void);
@@ -31,6 +32,7 @@ void hb_apps_register_all(void)
     // Defensive
     hb_app_defense_register();
     hb_app_deauth_register();
+    hb_app_rogueap_register();
     hb_app_csi_register();
     hb_app_monitor_register();
     // Offensive (gated)
