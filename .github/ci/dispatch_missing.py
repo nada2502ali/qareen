@@ -19,8 +19,11 @@ Two conditions, both about not making it worse:
               concluded. Without this, two runs finishing at once would dispatch the same sha twice, and a
               dispatched run's own dispatch step would see its target still queued and dispatch it again.
 
-A dispatched run carries the target sha as its ref, so its head_sha is that commit and its verdict lands
-on the commit it judged - which is the whole point. Inside that run GITHUB_SHA is the target sha, so
+A dispatched run has to be created with a branch or a tag as its ref, never a bare sha, so the commit that
+needs judging gets a tag of its own - `verdict/<short sha>` - and the run is dispatched on that. The tag
+points at the commit, so the run's head_sha is that commit and its device-build verdict attaches to it,
+which is the whole point; and the tag is a record that this commit was judged and by what. It is pushed
+with the workflow's own token (contents: write), so nothing here depends on a person remembering. Inside that run GITHUB_SHA is the target sha, so
 awaiting_this_run() excuses it while its own device-build is still going, exactly as it does for a pushed
 run.
 
@@ -93,6 +96,20 @@ def missing_commits():
     return [ln.strip() for ln in out.stdout.splitlines() if len(ln.strip()) == 40]
 
 
+def ensure_tag(sha):
+    """A tag at the commit, pushed, so a run can be created on it. Returns (tag, why-not)."""
+    tag = "verdict/" + sha[:8]
+    have = subprocess.run(["git", "tag", "-l", tag], capture_output=True, text=True)
+    if not have.stdout.strip():
+        made = subprocess.run(["git", "tag", tag, sha], capture_output=True, text=True)
+        if made.returncode != 0:
+            return None, "the tag could not be made (%s)" % (made.stderr.strip() or made.returncode)
+    pushed = subprocess.run(["git", "push", "origin", "refs/tags/" + tag], capture_output=True, text=True)
+    if pushed.returncode != 0 and "already exists" not in (pushed.stderr or ""):
+        return None, "the tag could not be pushed (%s)" % (pushed.stderr.strip().splitlines()[-1:] or pushed.returncode)
+    return tag, ""
+
+
 def main():
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
@@ -127,18 +144,22 @@ def main():
         if int(runs.get("total_count", 0)) > 0:
             skipped.append((sha, "a run already exists for it"))
             continue
+        tag, why_not = ensure_tag(sha)
+        if tag is None:
+            failed.append((sha, why_not))
+            continue
         try:
             _req("%s/repos/%s/actions/workflows/%s/dispatches" % (API, repo, WORKFLOW), token,
-                 data={"ref": sha}, method="POST")
+                 data={"ref": tag}, method="POST")
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
             failed.append((sha, "the dispatch was refused (%s)" % _detail(e)))
             continue
-        dispatched.append(sha)
+        dispatched.append((sha, tag))
 
     say("notice", "dispatch_missing: %d unjudged device-changing commit(s) in the window, at most %d dispatched "
         "per run" % (len(shas), MAX_PER_RUN))
-    for sha in dispatched:
-        say("notice", "dispatch_missing: dispatched %s" % sha)
+    for sha, tag in dispatched:
+        say("notice", "dispatch_missing: dispatched %s on %s" % (sha, tag))
     for sha, why in skipped:
         say("notice", "dispatch_missing: skipped %s  %s" % (sha, why))
     for sha, why in failed:

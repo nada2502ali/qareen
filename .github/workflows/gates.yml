@@ -274,7 +274,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
-      contents: read
+      # contents: write is for the tag, not for main: the dispatches API takes a branch or a tag as its ref and
+      # never a bare sha, so the commit that needs judging gets `verdict/<short sha>` pushed on it and the run is
+      # dispatched on that tag. The tag is also the record that this commit was judged.
+      contents: write
     steps:
       - uses: actions/checkout@v5
         with:
