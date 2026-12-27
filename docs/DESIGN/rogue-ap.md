@@ -7,11 +7,28 @@ A2 of the defence build, the second of the ten receive-only modules (`/downloads
 
 The survey orders the apps by cost against the job they answer, and A2 is the second cheapest real capability on
 the board: it reuses the same promiscuous receive path A1 already holds, and it needs no part the board does not
-have. Checked against the tree rather than assumed: nothing it depends on is unbuilt (the trusted baseline is
-optional by design, below), and nothing about it has become trivial - the tree has no beacon table, no SSID or
-BSSID type, and no notion of a network identity anywhere in `components/qareen/src`. `hb_deauth.c` parses
-management frames and treats beacons and probe responses as "not this window's frame", which is exactly the hook
-this app needs.
+have.
+
+**Corrected on reading the tree properly (2026-12-27, the same evening this document was first written).** The first
+version of this section said the tree had no beacon table, no SSID or BSSID type and no notion of a network
+identity. That was wrong, and it was wrong because it was a claim resting on a grep for struct definitions instead
+of a read of the detector. `components/qareen/src/core/hb_detect.{c,h}` already carries all of it: `hb_frame_t`
+with `ssid[33]`, `bssid`, `sec`, `akm`, `transition` and `pmf`; a bounded SSID table; the three twin rules
+R4a `HB_RULE_TWIN_BSSID`, R4b `HB_RULE_TWIN_SEC` and R4c `HB_RULE_TWIN_BASELINE`; a security *class* so a network
+mid-upgrade is not reported as an attack; `hb_detect_baseline_add/count/list/forget`; `hb_detect_feed_raw` from a
+raw frame; and a retained findings ring. `app_defense.c` already feeds it and draws some of it.
+
+So A2 is not a new engine. What is actually missing, measured against the survey's A2 text:
+- **KARMA/MANA** - no rule in `hb_rule_t` covers one BSSID beaconing for many SSIDs. That is new, and it belongs
+  in `hb_detect.c` beside R4a/R4b, as `HB_RULE_TWIN_MANY_SSID` (a rule, not an app-local counter).
+- **the app** - a page that presents the twin findings with the two addresses and the field that differs, in the
+  states below. `app_defense.c` shows the claim, not the finding.
+- **the baseline is not missing either** - `hb_detect_baseline_*` exists; A5 MY NETWORK's job is to fill it from
+  the screen, which is a different piece of work and no longer a dependency of this one.
+
+That makes A2 smaller and more honest than the survey priced it: one new rule and one page over an engine that is
+already proven by `host/tests/test_detect.c`. The order still holds - it is still the cheapest next capability -
+but the cost is a rule and a page, not a module.
 
 ## What the tree already has, and what is new
 
@@ -20,9 +37,10 @@ pattern A1 established (no LVGL, no radio, no evidence write inside the module; 
 from it), `hb_detect.h` for shared severity, the band above the body for a verdict that must not scroll
 (`hb_app_band`, Q13), and the evidence writer.
 
-New: `hb_rogueap.{c,h}` - the beacon table and the two detectors, pure - and `app_rogueap.c`, its page, its
-28-case-style suite, and its frame in the sweep. The table is the first network-identity type in the tree, so it is
-written where the next four BLE and Wi-Fi apps can use it rather than inside this app.
+New: `HB_RULE_TWIN_MANY_SSID` in `hb_detect.c` with its cases in `test_detect.c`, and `app_rogueap.c` - the
+page, its frame in the sweep, and its own suite over the rule engine rather than a second table beside it. There is
+no `hb_rogueap.{c,h}`: a second table would be a second answer to a question `hb_detect.c` already answers, which
+is the defect this document's first version would have shipped.
 
 ## The table
 
@@ -41,6 +59,8 @@ reason is a mark a person cannot argue with.
 
 **KARMA/MANA.** One BSSID beaconing for five or more distinct SSIDs. Five is named here, not buried in a
 comparison: below it a repeater or a mesh node is the likelier reading, and above it no honest AP has a reason to.
+This one is new code - the engine has no such rule - and it lands in `hb_detect.c` beside R4a and R4b, where the
+findings ring, the severity vocabulary and the tests already are.
 
 They share the table and nothing else. A twin is a second address for one name; KARMA is one address for many
 names. Reporting them as one finding would make a mesh look like an attack.
