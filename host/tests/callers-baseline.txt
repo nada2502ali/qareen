@@ -55,7 +55,6 @@ hb_manifest_encode  components/qareen/src/core/hb_manifest.c  no caller found at
 hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
 hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
 hb_record_body_size  components/qareen/src/core/hb_record.c  the reader sizes its buffer with HB_CHAIN_RECORD_MAX rather than this, so nothing calls it; the next caller is the import path D137 describes, and it goes then
-hb_record_kind  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which the evidence reader calls; this gate counts a caller outside the file
 hb_record_kind_name  components/qareen/src/core/hb_record.c  D137: the reader's kind check; the sentence is named in the refusal hb_record_accept returns and nothing outside this file prints it yet
 hb_record_open  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which is the one reader entry point; this gate counts a caller outside the file
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
