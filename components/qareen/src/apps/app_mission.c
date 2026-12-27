@@ -283,6 +283,10 @@ static const char *const ROW_RECORD[] = { "Case", "Artifacts", "Name", NULL };
  * reason app-deauth's band exists. The words are the ones the records themselves carry. */
 static const char UNSEALED_SENTENCE[] =
     "NOT SEALED: this device has no provisioning key, so every record is written unsealed and says so in its own bytes";
+/* The same caveat for a panel that cannot hold the full sentence and a row of the record. A caveat that does not fit
+ * is shortened, never dropped: a page that says nothing about being unsealed is the defect this band answers, and it
+ * does not become a smaller defect on a smaller screen. */
+static const char UNSEALED_SHORT[] = "NOT SEALED: no key yet";
 static const char *const ROW_OWNER[]  = { "Target", "Token", "Operator", NULL };
 static const char *const TRUST_UNPROVISIONED = "No key has been trusted on this device.";
 static const char *const TRUST_TRUSTED_PREFIX = "Trusted key";
@@ -718,16 +722,21 @@ static lv_obj_t *view(lv_obj_t *parent)
      * how they are vouched for, and a provisioned device has nothing to say. It is decided here, after the page is
      * known and before the panel is built, because the page is what decides it. */
     bool band = (s_page == MP_RECORD) && !hb_evidence_sealing();
-    if (band) hb_app_band_reserve(hb_app_band_h_for(UNSEALED_SENTENCE));
+    const char *caveat = UNSEALED_SENTENCE;
+    if (band) hb_app_band_reserve(hb_app_band_h_for(caveat));
     int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    /* A panel that cannot hold the band and one row of the record is a panel the band does not fit: the band gives
-     * its height back and the page draws as it did, because a page whose body holds no row at all has traded a
-     * sentence that scrolls away for a record that is not there. Measured on the 240x135 board, which is the one this
-     * fires on; the frame record names it and the register carries the cost. */
+    /* A caveat that does not fit is shortened, never dropped. On the 240x135 board the full sentence leaves the body
+     * no row at all, so that board carries the short one and the body keeps whatever is left, one row at the least.
+     * A board that could not carry even the short one would not get the page, and that is a different conversation. */
     if (band && hb_app_rows_max() < 1) {
-        hb_app_band_reserve(0);
+        caveat = UNSEALED_SHORT;
+        hb_app_band_reserve(hb_app_band_h_for(caveat));
         body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-        band = false;
+        if (hb_app_rows_max() < 1) {
+            hb_app_band_reserve(0);
+            body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+            band = false;
+        }
     }
     char ttl[24];
     page_title(ttl, sizeof ttl);
@@ -747,7 +756,7 @@ static lv_obj_t *view(lv_obj_t *parent)
      * the font measurement can be one line short of the panel's narrower content width, and a body sized from the
      * plan instead of the drawing is a body whose first row the sentence sits on top of (measured on t-deck). */
     if (band) {
-        lv_obj_t *bl = hb_app_band(p, UNSEALED_SENTENCE, HB_C_WARN);
+        lv_obj_t *bl = hb_app_band(p, caveat, HB_C_WARN);
         lv_obj_update_layout(p);
         const int real = bl ? (int)lv_obj_get_height(bl) + 4 : 0;
         if (real > 0) hb_app_band_reserve(real);

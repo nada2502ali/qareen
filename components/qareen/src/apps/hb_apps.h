@@ -79,7 +79,6 @@ int hb_app_body_for(int bar_h);
  * scroll to the ones the panel cannot hold. */
 void hb_app_band_reserve(int h);
 int hb_app_band_h_for(const char *text);
-int hb_app_band_reserved(void);
 lv_obj_t *hb_app_band(lv_obj_t *panel, const char *text, uint32_t col);
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h);
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color);

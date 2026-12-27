@@ -57,7 +57,6 @@ static int s_band_next;    /* Q13: px the next body_for must leave above the bod
 static int s_band_taken;   /* Q13: px the last body_for left, 0 when the page reserved no band */
 
 void hb_app_band_reserve(int h) { s_band_next = h > 0 ? h : 0; }
-int hb_app_band_reserved(void) { return s_band_taken; }
 
 /* The band's height, measured from the face it is drawn in and the width the panel's padding leaves, so a narrow
  * panel wraps the sentence and reserves the lines it really takes instead of a number chosen on one board. */
