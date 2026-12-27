@@ -1,0 +1,109 @@
+# ROGUE AP: design
+
+A2 of the defence build, the second of the ten receive-only modules (`/downloads/qareen-defence-survey-565635fd.md`
+§5.2). A1 DEAUTH WATCH is in the tree (`docs/DESIGN/deauth-watch.md`); this is the next one in the survey's order.
+
+## Why this one next, and why the order still holds
+
+The survey orders the apps by cost against the job they answer, and A2 is the second cheapest real capability on
+the board: it reuses the same promiscuous receive path A1 already holds, and it needs no part the board does not
+have. Checked against the tree rather than assumed: nothing it depends on is unbuilt (the trusted baseline is
+optional by design, below), and nothing about it has become trivial - the tree has no beacon table, no SSID or
+BSSID type, and no notion of a network identity anywhere in `components/qareen/src`. `hb_deauth.c` parses
+management frames and treats beacons and probe responses as "not this window's frame", which is exactly the hook
+this app needs.
+
+## What the tree already has, and what is new
+
+Already there: the promiscuous receive path and the radio lease (`hb_scanwin`, `app_deauth`), the pure-module
+pattern A1 established (no LVGL, no radio, no evidence write inside the module; the app feeds it frames and draws
+from it), `hb_detect.h` for shared severity, the band above the body for a verdict that must not scroll
+(`hb_app_band`, Q13), and the evidence writer.
+
+New: `hb_rogueap.{c,h}` - the beacon table and the two detectors, pure - and `app_rogueap.c`, its page, its
+28-case-style suite, and its frame in the sweep. The table is the first network-identity type in the tree, so it is
+written where the next four BLE and Wi-Fi apps can use it rather than inside this app.
+
+## The table
+
+One row per BSSID, bounded at 24: address, SSID (up to 32 bytes as the standard allows), the RSN element's
+presence and version, the capability field's privacy bit, the channel the frame was heard on, first and last seen,
+and the beacon count. Two SSIDs per BSSID are kept for the KARMA test, bounded at 8, and the bound is stated as an
+overflow rather than applied silently: a BSSID answering for more SSIDs than the table holds reads as "8 or more",
+never as 8.
+
+## The two detectors, kept apart
+
+**TWIN.** An SSID that appears on more than one BSSID where the security or capability fields disagree, or an SSID
+that appears on a BSSID that is not the one recorded for it in the baseline. The finding names the SSID, both
+addresses, and the field that differs in words ("WPA2 here, WPA3 on yours"), because a confidence mark with no
+reason is a mark a person cannot argue with.
+
+**KARMA/MANA.** One BSSID beaconing for five or more distinct SSIDs. Five is named here, not buried in a
+comparison: below it a repeater or a mesh node is the likelier reading, and above it no honest AP has a reason to.
+
+They share the table and nothing else. A twin is a second address for one name; KARMA is one address for many
+names. Reporting them as one finding would make a mesh look like an attack.
+
+## The baseline, and what happens without one
+
+The trusted baseline - this person's own SSIDs and their BSSIDs - belongs to A5 MY NETWORK, which is not built. So
+this app declares the interface it needs (`hb_netbaseline_lookup(ssid, out_bssid)`) and ships with the answer "no
+baseline" rather than inventing a store inside itself: two apps writing the same store is how the two of them
+disagree later. With no baseline the TWIN detector runs in duplicate-SSID mode only, and the page says so in words
+on the screen that shows the verdict - not in a settings page, and not as an empty list.
+
+## The states, and what makes each one false
+
+- **LISTENING** - the lease is held and the table has at least one beacon in the window. The verdict is drawn from
+  what is in the table.
+- **DEGRADED** - the lease is not held, or was refused, or there is no baseline so the twin test is off. The page
+  names which of those it is. No verdict is drawn in this state: a detector that is not running has no opinion.
+- **UNMEASURED** - the lease is held and no beacon arrived in the whole window. It says "no beacon for 3 min on
+  channel 6", never "no rogue AP". A quiet window is not a clean one, and this is the same rule A1 keeps.
+
+## The measurement, and how each number can come out the other way
+
+- distinct SSIDs and distinct BSSIDs: counted from the table, so they cannot disagree with the rows drawn.
+- the local-address ratio is *not* here - that is A3 FAKE AP STORM's number, and mixing it in would make a storm
+  read as a twin.
+- the differing field: taken from the frames, printed with the two values, so a reader can check it against a
+  network scanner on their phone.
+- the window is 20 s for the twin check (long enough for a slow sweep to see both addresses) and the table keeps
+  last-seen for minutes, because a twin that beacons once a minute is still a twin.
+
+## The page
+
+The verdict in the band above the body, the way A1's page does it and for the same reason: a verdict that scrolls
+is a verdict a person can be looking past. Body rows: the finding with its two addresses and the field that
+differs, the KARMA line when it fires, the counts, and the coverage line - "2.4 GHz only: a twin on 5 GHz is
+invisible to this board" - on every screen, in every state, because it is true in all of them.
+
+## Evidence
+
+One row per finding, written when the finding starts rather than every frame: the two addresses, the SSID, the
+field that differed with both values, the channel, and the window it was seen in. It goes through the same writer
+as A1's, so an unprovisioned device writes it unsealed and says so (Q13).
+
+## The claim row
+
+A register row opens with the survey's own claim: "MYNET seen from 3c:...:a1, not your AP, WPA2 while yours is
+WPA3", and closes when a frame shows the page drawing it on an unprovisioned fixture and a second frame shows the
+same page in UNMEASURED with the duration, with the provisioned frames unchanged.
+
+## The gates that will hold it
+
+`ui-copy` on the page's sentences; `callers` on the new module's functions (every one of them called, or the gate
+says so by name); the sweep's five boards for the app's frames; `test_rogueap` for the detectors, with the case
+that goes red without the fix written first - a second BSSID for the same SSID with a different RSN version must
+fire, and the same BSSID seen twenty times must not.
+
+## What it must never do
+
+Transmit. Claim coverage it does not have - the 5 GHz sentence is not optional and not conditional. Call an
+unmeasured window safe. Call a mesh a KARMA attack, or a dense airspace a twin. Draw a verdict while DEGRADED.
+
+## Open questions, none of which block this app
+
+Whether the baseline should record the BSSID at all, given that a person's own AP can legitimately change address;
+whether a TSF clock-skew confirmation is worth the minutes it takes; whether KARMA's five should be four.
