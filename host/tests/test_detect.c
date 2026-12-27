@@ -299,6 +299,26 @@ int main(void)
     for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_TWIN_SEC) sec_found = 1;
     CHECK(sec_found, "R4b: PSK versus enterprise fires");
 
+    // --- R4d KARMA/MANA: one BSSID answering for many names -----------------
+    // The two cases are a pair on purpose: the first alone passes if the count is taken per SSID instead of per
+    // BSSID, and the second is the dense neighbourhood that must never be called an attack.
+    hb_detect_reset();
+    size_t karma = 0;
+    for (int i = 0; i < 5; i++) {
+        snprintf(name, sizeof(name), "karma-%d", i);
+        beacon_at(name, HB_SEC_WPA2, 0, 0, 9, 6, 1000u + (uint32_t)i * 100u, out, &n);
+        for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_TWIN_MANY_SSID) karma++;
+    }
+    CHECK(karma == 1, "R4d: five names from one BSSID fires once");
+    hb_detect_reset();
+    size_t dense = 0;
+    for (int i = 0; i < 5; i++) {
+        snprintf(name, sizeof(name), "dense-%d", i);
+        beacon_at(name, HB_SEC_WPA2, 0, 0, (uint8_t)(20 + i), 6, 1000u + (uint32_t)i * 100u, out, &n);
+        for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_TWIN_MANY_SSID) dense++;
+    }
+    CHECK(dense == 0, "R4d: five names from five BSSIDs is a dense neighbourhood, not KARMA");
+
     // Negative controls: the four exclusions.
     hb_detect_reset();
     beacon_at("home", HB_SEC_WPA2, 0, 0, 1, 6, 1000u, out, &n);

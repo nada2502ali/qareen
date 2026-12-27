@@ -73,6 +73,9 @@ typedef enum {
     HB_RULE_TWIN_BSSID,           // R4a
     HB_RULE_TWIN_SEC,             // R4b
     HB_RULE_TWIN_BASELINE,        // R4c
+    /* R4d: one BSSID beaconing for many names - KARMA/MANA. A twin is one name on two addresses; this is the
+     * opposite shape and a different attack, so it is a different rule and not a flag on R4a. */
+    HB_RULE_TWIN_MANY_SSID,
     HB_RULE_OPEN_DOWNGRADE,       // R5
     HB_RULE_COUNT
 } hb_rule_t;

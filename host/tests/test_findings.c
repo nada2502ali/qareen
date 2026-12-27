@@ -2,7 +2,7 @@
 // Q418 closed: every rule the engine can produce is stored, and the counts survive the ring.
 //
 // The Defense app used to keep four rules and discard the rest at the call site, so five of the seven rules the
-// engine can produce could fire on a real network and the page would say nothing. The table below is the whole
+// engine could produce then could fire on a real network and the page would say nothing. The table below is the whole
 // rule set, and every entry has to come back: a rule this module quietly drops is the same omission one layer down.
 #include <stdio.h>
 #include <string.h>
@@ -50,7 +50,9 @@ int main(void)
             printf("  (rule %s was dropped)\n", names[r]);
         }
     check("each rule has exactly one finding, none filtered out", all);
-    check("the count is the number of rules", HB_RULE_COUNT == 7);
+    /* A number here on purpose: a rule added without this line being looked at is a rule added without anyone
+     * checking that the store keeps it. Eight since R4d KARMA/MANA joined the set (2026-12-27). */
+    check("the count is the number of rules", HB_RULE_COUNT == 8);
 
     /* 2. The ring is bounded and says so; the counts are not bounded by it. */
     hb_findings_reset();

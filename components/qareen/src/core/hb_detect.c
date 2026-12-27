@@ -41,6 +41,10 @@
 #define MAX_SSID    64
 #define MAX_EVENTS  256
 #define MAX_BASE    16
+/* R4d: how many distinct names one BSSID may answer for before it is a probe-harvesting AP rather than a
+ * repeater or a mesh node. Five is named here because a threshold that lives only in a comparison cannot be
+ * argued with. */
+#define KARMA_MIN_SSIDS 5u
 
 typedef struct {
     uint32_t ts;
@@ -105,11 +109,17 @@ static bool s_probe_fired;
 static bool s_beacon_fired;
 static baseline_t s_base[MAX_BASE];
 static size_t s_base_n;
+/* Which BSSIDs have already produced an R4d finding. A finding is an event, not a level: one address answering
+ * for many names fires once, and a reset clears the memory the same way it clears every other fired flag. */
+typedef struct { uint8_t bssid[6]; bool used; } karma_t;
+static karma_t s_karma[MAX_BSS];
+static size_t s_karma_n;
 void hb_detect_reset(void)
 {
     memset(s_dev, 0, sizeof(s_dev)); s_dev_head = s_dev_n = 0;
     memset(s_dbss, 0, sizeof(s_dbss));
     memset(s_ssid, 0, sizeof(s_ssid)); s_ssid_n = 0;
+    memset(s_karma, 0, sizeof(s_karma)); s_karma_n = 0;
     memset(s_probe, 0, sizeof(s_probe)); s_probe_head = s_probe_n = 0;
     s_probe_fired_at = 0;
     s_probe_fired = false;
@@ -596,6 +606,42 @@ static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
     if (!other) { self->twin_bssid_fired = false; self->twin_sec_fired = false; }
     else if (!other_sec) self->twin_sec_fired = false;
 
+    /* R4d KARMA/MANA: one BSSID answering for many names. Counted from the rows this file already keeps - the
+     * answer to "how many names does this address claim" is in s_ssid, and a second table would be a second
+     * answer. A twin is one name on two addresses; this is one address on many names, which is why it is its own
+     * rule and not a flag on R4a. */
+    {
+        unsigned names = 0;
+        for (size_t i = 0; i < s_ssid_n && i < MAX_SSID; i++) {
+            if (!s_ssid[i].named) continue;
+            if (!mac_eq(s_ssid[i].bssid, f->bssid)) continue;
+            if (!in_window(f->ts_ms, s_ssid[i].last_seen, W_TWIN_MS)) continue;
+            names++;
+        }
+        bool already = false;
+        for (size_t i = 0; i < s_karma_n; i++)
+            if (s_karma[i].used && mac_eq(s_karma[i].bssid, f->bssid)) already = true;
+        if (names >= KARMA_MIN_SSIDS && !already && wrote < max) {
+            if (s_karma_n < MAX_BSS) {
+                memcpy(s_karma[s_karma_n].bssid, f->bssid, 6);
+                s_karma[s_karma_n].used = true;
+                s_karma_n++;
+            }
+            hb_finding_t *o = &out[wrote++];
+            memset(o, 0, sizeof(*o));
+            o->rule = HB_RULE_TWIN_MANY_SSID;
+            o->sev = HB_SEV_ALERT;
+            o->conf = HB_CONF_MEDIUM;
+            o->count = names;
+            o->window_ms = W_TWIN_MS;
+            o->radio = 0;
+            o->chan = f->chan;
+            memcpy(o->bssid, f->bssid, 6);
+            memcpy(o->src, f->bssid, 6);
+            snprintf(o->ssid, sizeof(o->ssid), "%u names", names);
+        }
+    }
+
     if (other && !self->twin_bssid_fired && wrote < max) {
         self->twin_bssid_fired = true;
         hb_finding_t *o = &out[wrote++];
@@ -774,6 +820,7 @@ const char *hb_rule_name(hb_rule_t r)
     case HB_RULE_TWIN_BSSID: return "same SSID, second BSSID";
     case HB_RULE_TWIN_SEC: return "same SSID, different security";
     case HB_RULE_TWIN_BASELINE: return "BSSID not in baseline";
+    case HB_RULE_TWIN_MANY_SSID: return "one BSSID, many network names";
     case HB_RULE_OPEN_DOWNGRADE: return "known network now open";
     default: return "?";
     }
@@ -808,6 +855,7 @@ const char *hb_rule_false_positives(hb_rule_t r)
     case HB_RULE_TWIN_SEC: return "a network deliberately reconfigured during the window";
     case HB_RULE_TWIN_BASELINE: return "a new access point added to the owner's own network";
     case HB_RULE_OPEN_DOWNGRADE: return "a legitimate change to open, a captive portal";
+    case HB_RULE_TWIN_MANY_SSID: return "a probe-harvesting access point (KARMA/MANA)";
     default: return "";
     }
 }
