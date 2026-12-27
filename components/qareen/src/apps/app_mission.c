@@ -388,6 +388,12 @@ static void render(void)
         snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
         hb_app_row(s_body, ROW_RECORD[1], b, HB_C_TXT2);
         hb_app_row(s_body, ROW_RECORD[2], hb_scope_active() ? sc->name : "-", HB_C_TXT2);
+        /* Q652 part 3: every record this device writes says in its own bytes how it is vouched for, and the page says
+         * the same thing in words rather than leaving the reader to open a record. The sentence is drawn only when it
+         * is true: a provisioned board says nothing here, because there is nothing missing. */
+        if (!hb_evidence_sealing())
+            hb_app_note(s_body, "NOT SEALED: this device has no provisioning key, so every record is written unsealed "
+                                "and says so in its own bytes", HB_C_WARN);
     }
 
     /* ---- OWNER: who is acting, and on what. ----------------------------------------------------------- */

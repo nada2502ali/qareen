@@ -48,6 +48,12 @@ void hb_evidence_chain_head(uint8_t out[HB_CHAIN_HASH_LEN], uint32_t *count);
  * case" action; it reads only. */
 hb_result_t hb_evidence_verify(char *why, size_t wn);
 
+/* Q652 part 3: whether this device can seal a record at all. False until a provisioning station exists and this board
+ * has been through it, which is the reason every surface gives for a record that says NOT SEALED. It answers the same
+ * question the writer asks before it builds a record, so a page cannot say "sealed" about a device that writes unsealed
+ * ones. */
+bool hb_evidence_sealing(void);
+
 /* The saved head against a signature from the provisioning station. Says nothing
  * about the records: use hb_evidence_verify() for that. */
 hb_result_t hb_evidence_verify_head_sig(const uint8_t *sig, size_t siglen, uint32_t key_id);

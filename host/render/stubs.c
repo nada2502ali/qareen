@@ -242,6 +242,11 @@ hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char
 }
 size_t hb_evidence_count(void) { return s_ev_count; }
 
+/* Q652 part 3: the plain render links no evidence module at all, so the seal question is answered here the way the
+ * provisioned fixture answers it - a board that has been through a station. The crypto render links the real
+ * hb_evidence.c and gets the real answer, which is what the unprovisioned frames are drawn from. */
+bool hb_evidence_sealing(void) { return true; }
+
 // ---- tasks (no scheduler on the host) --------------------------------------
 /* Q212 closed: this returned HB_ERR, so any app that starts a task rendered as failed - a state the device
  * does not reach. It returns what a device returns now, and a scene can ask for the failure. What

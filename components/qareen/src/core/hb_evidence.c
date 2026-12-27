@@ -1152,6 +1152,11 @@ static bool index_names_file(const char *ipath, const char *name)
     return found;
 }
 
+bool hb_evidence_sealing(void)
+{
+    return hb_seal_key_present(HB_SEAL_KEY_ID);
+}
+
 hb_result_t hb_evidence_verify(char *why, size_t wn)
 {
     if (why && wn) why[0] = 0;
@@ -1225,6 +1230,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     }
 
     uint32_t n = 0;
+    uint32_t unsealed = 0;
     char line[512];
     while (fgets(line, sizeof line, f)) {
         char file[96] = {0}, sha[80] = {0};
@@ -1294,6 +1300,10 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
             uint8_t body[HB_CHAIN_RECORD_MAX];
             size_t blen = 0;
             uint32_t kid = 0;
+            /* Q652 part 3: how the record is vouched for is in its own bytes, and the verdict says how many of them
+             * nothing signed. A chain of unsealed records proves their order and content; it does not prove who wrote
+             * them, and a reader who is not told that will read "head matches" as the stronger claim. */
+            if (hb_record_kind((const uint8_t *)meta, mlen) == HB_RECORD_KIND_PLAINTEXT) unsealed++;
             const hb_record_result_t ar = hb_record_accept((const uint8_t *)meta, mlen, body, sizeof body - 1,
                                                            &blen, &kid);
             if (ar != HB_RECORD_OK) {
@@ -1503,8 +1513,9 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                  * the weaker "head matches" line at the end of the function - a caller could not tell a head that
                  * verified against a station's key from one nobody checked. The verdict is returned where the
                  * evidence for it is. */
-                if (why) snprintf(why, wn, "%u records, head matches, signed by key %u",
-                                  (unsigned)n, (unsigned)key_id);
+                if (why) snprintf(why, wn, unsealed ? "%u records, head matches, signed by key %u; %u of them NOT SEALED (no provisioning yet)"
+                                  : "%u records, head matches, signed by key %u",
+                                  (unsigned)n, (unsigned)key_id, (unsigned)unsealed);
                 return HB_OK;
             }
         }
@@ -1520,7 +1531,8 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         }
     }
 
-    if (why) snprintf(why, wn, "%u records, head matches", (unsigned)n);
+    if (why) snprintf(why, wn, unsealed ? "%u records, head matches; %u of them NOT SEALED (no provisioning yet)"
+                      : "%u records, head matches", (unsigned)n, (unsigned)unsealed);
     return HB_OK;
 }
 
