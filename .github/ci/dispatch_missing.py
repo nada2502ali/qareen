@@ -20,7 +20,7 @@ Two conditions, both about not making it worse:
               dispatched run's own dispatch step would see its target still queued and dispatch it again.
 
 A dispatched run has to be created with a branch or a tag as its ref, never a bare sha, so the commit that
-needs judging gets a tag of its own - `verdict/<short sha>` - and the run is dispatched on that. The tag
+needs judging gets a tag of its own - `verdict-<short sha>` - and the run is dispatched on that. The tag
 points at the commit, so the run's head_sha is that commit and its device-build verdict attaches to it,
 which is the whole point; and the tag is a record that this commit was judged and by what. It is pushed
 with the workflow's own token (contents: write), so nothing here depends on a person remembering. Inside that run GITHUB_SHA is the target sha, so
@@ -98,7 +98,7 @@ def missing_commits():
 
 def ensure_tag(sha):
     """A tag at the commit, pushed, so a run can be created on it. Returns (tag, why-not)."""
-    tag = "verdict/" + sha[:8]
+    tag = "verdict-" + sha[:8]
     have = subprocess.run(["git", "tag", "-l", tag], capture_output=True, text=True)
     if not have.stdout.strip():
         made = subprocess.run(["git", "tag", tag, sha], capture_output=True, text=True)
@@ -135,18 +135,24 @@ def main():
 
     dispatched, skipped, failed = [], [], []
     for sha in shas[:MAX_PER_RUN]:
+        tag, why_not = ensure_tag(sha)
+        if tag is None:
+            failed.append((sha, why_not))
+            continue
         try:
-            runs = _req("%s/repos/%s/actions/workflows/%s/runs?head_sha=%s&per_page=1"
+            runs = _req("%s/repos/%s/actions/workflows/%s/runs?head_sha=%s&per_page=20"
                         % (API, repo, WORKFLOW, sha), token)
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
             failed.append((sha, "its runs could not be read (%s)" % _detail(e)))
             continue
-        if int(runs.get("total_count", 0)) > 0:
-            skipped.append((sha, "a run already exists for it"))
-            continue
-        tag, why_not = ensure_tag(sha)
-        if tag is None:
-            failed.append((sha, why_not))
+        # Idempotent per tag, not per sha. A run for this sha on ANOTHER ref is not this run: the first
+        # dispatcher tagged verdict/37659333, the ref name reached the version stamp and the device build
+        # failed on it ("QAREEN_VER is not a version string: 'verdict/37659333-3765933'"), so a tag with a
+        # slash in it produces a failed verdict that is the dispatcher's fault and not the commit's. The
+        # tag name is now verdict-<short sha>, and the check asks whether a run exists on THIS tag.
+        seen_refs = [r.get("head_branch") or "" for r in runs.get("workflow_runs", [])]
+        if tag in seen_refs:
+            skipped.append((sha, "a run already exists for it on %s" % tag))
             continue
         try:
             _req("%s/repos/%s/actions/workflows/%s/dispatches" % (API, repo, WORKFLOW), token,

@@ -230,7 +230,7 @@ jobs:
           key: espressif-tools-${{ hashFiles('sdkconfig', 'sdkconfig.defaults') }}
           restore-keys: espressif-tools-
       - name: the version stamp the component refuses to build without
-        run: bash .github/ci/step.sh device-stamp 'QAREEN_VER=${GITHUB_REF_NAME}-${GITHUB_SHA::7} python3 host/tests/gen_build.py --out build/gen && echo "HB_GEN_INCLUDE=$PWD/build/gen" >> "$GITHUB_ENV"'
+        run: bash .github/ci/step.sh device-stamp 'QAREEN_VER=${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7} python3 host/tests/gen_build.py --out build/gen && echo "HB_GEN_INCLUDE=$PWD/build/gen" >> "$GITHUB_ENV"'
       # The gate reads build/compile_commands.json and idf.py does not write it unless CMake is told to: the
       # first run of this job built the tree and then refused, "no device build in this tree", which was true
       # of the file and false of the build.
