@@ -127,3 +127,23 @@ unmeasured window safe. Call a mesh a KARMA attack, or a dense airspace a twin. 
 
 Whether the baseline should record the BSSID at all, given that a person's own AP can legitimately change address;
 whether a TSF clock-skew confirmation is worth the minutes it takes; whether KARMA's five should be four.
+
+## Implementation note (measured, not yet built)
+
+Read off `hb_detect.c` at 61b9d586 so the next run starts from the real structures rather than from this
+document's prose:
+
+- The SSID table is `ssid_ev_t s_ssid[MAX_SSID]` with `s_ssid_n` rows, keyed by `(ssid, bssid)`, each carrying
+  `named`, `cls`, `pmf`, `last_seen`, `chan` and four per-rule fired flags. Rows are found by `strncmp` on the
+  SSID and `mac_eq` on the BSSID (`hb_detect.c:457-460`), and freshness is `in_window(ts, last_seen, W_TWIN_MS)`.
+- The twin rules fire inside one function over that table: R4a at `:600`, R4b at `:617`, R4c just after, each
+  guarded by its own fired flag so one sighting is one finding.
+- `hb_rule_name` (`:768`) and `hb_rule_sentence` (`:808`) are switches over `hb_rule_t` and both need the new case,
+  or the finding has no name and no sentence to draw.
+- **KARMA is a count over rows that are already there**: distinct `named` rows with `mac_eq(bssid, f->bssid)` and
+  `in_window(last_seen, W_TWIN_MS)` - five or more fires. It needs no second table and no new storage except a
+  fired flag per BSSID, bounded like `s_dbss`, cleared in `hb_detect_reset`.
+- The case that goes red first, in `host/tests/test_detect.c` beside the twin cases at `:280-321`: five beacons from
+  one BSSID with five different SSIDs must fire `HB_RULE_TWIN_MANY_SSID` once, and five beacons from five BSSIDs
+  with five different SSIDs must not fire it at all - the second is the case that separates KARMA from a dense
+  neighbourhood, and it is the one that would pass silently if the count were taken per SSID instead of per BSSID.
