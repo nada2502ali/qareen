@@ -181,10 +181,15 @@ def main(argv):
         return selftest()
     repo = os.environ.get("GITHUB_REPOSITORY", "nada2502ali/qareen")
     commits = 20
+    list_missing = False
     i = 1
     while i < len(argv):
         if argv[i] == "--commits" and i + 1 < len(argv):
             commits = int(argv[i + 1]); i += 2
+        elif argv[i] == "--list-missing":
+            # Q12: the dispatcher reads this list, so the answer to "which commits are unjudged" comes from
+            # this gate rather than from a second copy of its rules.
+            list_missing = True; i += 1
         elif argv[i] == "--repo" and i + 1 < len(argv):
             repo = argv[i + 1]; i += 2
         else:
@@ -282,6 +287,10 @@ def main(argv):
         print("check_verdicts: none of the last %d commit(s) on %s changes anything a device build compiles - "
               "the classification is wrong, not the product" % (len(shas), repo))
         return 1
+    if missing and list_missing:
+        for sha, why in missing:
+            print(sha)
+        return 0
     if missing:
         print("check_verdicts: %d of the last %d commit(s) on %s change what a device build compiles and have no "
               "device-build verdict:" % (len(missing), len(shas), repo))

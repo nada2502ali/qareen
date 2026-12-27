@@ -4738,3 +4738,26 @@ and the device build (`gen_build.py` into a configured build directory, then `id
 reaches a device source. A change that cannot run a check locally says which check it could not run and why, in the
 commit message, rather than reporting green over it. The cost is minutes; the alternative is a red main that teaches
 the next session the same lesson, which is what this row exists to stop.
+
+## D155 - one push per device-changing commit
+
+2026-12-27. A run is created by a push, one per push, for the commit the push lands on. A push that carries
+three commits therefore judges one of them, and the two under it are judged by nothing - however the
+concurrency group is set, because no run is ever created for them.
+
+The instance that made this a decision: 37659333 changes `app_mission.c`, `hb_apps_ui.c` and the render
+stubs. It went up in the same push as 508fdecb and d788ce05 to save a round trip. d788ce05 got the run;
+37659333 has no check-run at all, and covered_by_later() cannot cover it because d788ce05 changes
+`app_mission.c` again, so its device paths are not identical between the two. `check_verdicts` said so on
+main in its own words - `a commit with no verdict is not a commit that passed` - and was right.
+
+D154 says the checks before a commit are the checks CI runs, on the tree about to be pushed. This is the
+same sentence for pushes rather than commits: the unit CI judges is a push's head, so the unit that carries
+a device change is one push. A push may carry docs, register and manifest commits behind a device commit;
+it may not carry two device-changing commits, because the first will never be read.
+
+The repair is mechanical and now automatic (`.github/ci/dispatch_missing.py`): after the set, CI asks
+`check_verdicts --list-missing` which commits in the window have no verdict and dispatches a gates run on
+each one that has no run of its own, bounded and idempotent. That closes the hole for what has already
+landed. It does not make the rule unnecessary: a dispatched run costs a full set and a round trip, and the
+rule costs one push.

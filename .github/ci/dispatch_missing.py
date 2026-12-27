@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Dispatch a gates run on every device-changing commit that has no verdict of its own.
+
+Why this exists. A run is created by a push, one per push, for the commit the push lands on. Push three
+commits at once and the two under the head are never judged by anything, however the concurrency group is
+set - and on 2026-12-27 that is exactly what happened: 37659333 changes app_mission.c, hb_apps_ui.c and
+the render stubs, it went up in the same push as d788ce05, and it has no check-run at all. check_verdicts
+named it (`a commit with no verdict is not a commit that passed - dispatch the gates workflow on that
+SHA`), which is the gate doing its job; what was missing was anybody with a token to act on the sentence.
+
+The runner has one. So this runs after the set and does one thing: ask check_verdicts for the commits it
+would call missing (`--list-missing`, so the rules live in one place), and dispatch gates on them.
+
+Two conditions, both about not making it worse:
+
+  bounded     at most MAX_PER_RUN dispatches per run, so a broken dispatcher cannot spin. The rest wait
+              for the next push's run, which is the same list one commit later.
+  idempotent  a sha that already has a run is skipped, whatever state that run is in - queued, running or
+              concluded. Without this, two runs finishing at once would dispatch the same sha twice, and a
+              dispatched run's own dispatch step would see its target still queued and dispatch it again.
+
+A dispatched run carries the target sha as its ref, so its head_sha is that commit and its verdict lands
+on the commit it judged - which is the whole point. Inside that run GITHUB_SHA is the target sha, so
+awaiting_this_run() excuses it while its own device-build is still going, exactly as it does for a pushed
+run.
+
+Nothing here turns the set red: it prints what it dispatched and what it skipped, and exits 0. A gate that
+fails because a repair could not be made is a gate that reports the repair, not the commit.
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+API = "https://api.github.com"
+WORKFLOW = "gates.yml"
+MAX_PER_RUN = 3
+UA = "qareen-dispatch-missing"
+
+
+def _req(url, token, data=None, method=None):
+    headers = {
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": UA,
+    }
+    body = None
+    if data is not None:
+        body = json.dumps(data).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, method=method, headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read()
+        return json.loads(raw) if raw else {}
+
+
+def missing_commits():
+    """The commits check_verdicts would call missing, from check_verdicts itself."""
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    gate = os.path.join(root, "host", "tests", "check_verdicts.py")
+    try:
+        out = subprocess.run([sys.executable, gate, "--list-missing"], cwd=root,
+                             capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.SubprocessError) as e:
+        print("dispatch_missing: check_verdicts could not be run (%s), so nothing was dispatched" % e)
+        return None
+    if out.returncode != 0:
+        print("dispatch_missing: check_verdicts --list-missing exited %d, so nothing was dispatched; its own words:"
+              % out.returncode)
+        for line in (out.stdout + out.stderr).strip().splitlines()[-6:]:
+            print("  " + line)
+        return None
+    return [ln.strip() for ln in out.stdout.splitlines() if len(ln.strip()) == 40]
+
+
+def main():
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if not token or not repo:
+        print("dispatch_missing: no token or no repository in the environment, so nothing was dispatched - "
+              "this is not a pass, it is a repair that could not run")
+        return 0
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        # A dispatched run is the answer to a missing verdict, not a place to look for more: it would walk the
+        # same list, find its own target still queued, and stop - but the rule is worth stating rather than
+        # relying on the skip below to make it harmless.
+        print("dispatch_missing: this run was dispatched, so it dispatches nothing - the next push's run picks "
+              "up whatever is still unjudged")
+        return 0
+
+    shas = missing_commits()
+    if shas is None:
+        return 0
+    if not shas:
+        print("dispatch_missing: every device-changing commit in the window carries a verdict or is covered by "
+              "a later one; nothing to dispatch")
+        return 0
+
+    dispatched, skipped, failed = [], [], []
+    for sha in shas[:MAX_PER_RUN]:
+        try:
+            runs = _req("%s/repos/%s/actions/workflows/%s/runs?head_sha=%s&per_page=1"
+                        % (API, repo, WORKFLOW, sha), token)
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
+            failed.append((sha, "its runs could not be read (%s)" % e))
+            continue
+        if int(runs.get("total_count", 0)) > 0:
+            skipped.append((sha, "a run already exists for it"))
+            continue
+        try:
+            _req("%s/repos/%s/actions/workflows/%s/dispatches" % (API, repo, WORKFLOW), token,
+                 data={"ref": sha}, method="POST")
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
+            failed.append((sha, "the dispatch was refused (%s)" % e))
+            continue
+        dispatched.append(sha)
+
+    print("dispatch_missing: %d unjudged device-changing commit(s) in the window, at most %d dispatched per run"
+          % (len(shas), MAX_PER_RUN))
+    for sha in dispatched:
+        print("  dispatched: %s" % sha)
+    for sha, why in skipped:
+        print("  skipped:    %s  %s" % (sha, why))
+    for sha, why in failed:
+        print("  failed:     %s  %s" % (sha, why))
+    if len(shas) > MAX_PER_RUN:
+        print("  %d left for the next run: this one is bounded on purpose" % (len(shas) - MAX_PER_RUN))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
