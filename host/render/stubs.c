@@ -3,6 +3,7 @@
 #include "freertos/semphr.h"
 #include "hb_effect.h"
 #include "hb_boottrust.h"
+#include "hb_trust.h"
 // Host-side backends for the renderer. Everything here replaces a service that
 // needs FreeRTOS or a radio; the caption the renderer records with each frame says
 // which values are synthetic, so the note travels with the picture and not in a
@@ -245,7 +246,10 @@ size_t hb_evidence_count(void) { return s_ev_count; }
 /* Q652 part 3: the plain render links no evidence module at all, so the seal question is answered here the way the
  * provisioned fixture answers it - a board that has been through a station. The crypto render links the real
  * hb_evidence.c and gets the real answer, which is what the unprovisioned frames are drawn from. */
-bool hb_evidence_sealing(void) { return true; }
+/* Q13: the frame answers what the device answers - a provisioned board seals and an unprovisioned one does not -
+ * instead of a constant, so the unprovisioned fixture draws the sentence and the provisioned frames stay as they
+ * were. The trust state is the fixture's own, the same one the mission page's trust row reads. */
+bool hb_evidence_sealing(void) { return hb_trust_state() == HB_TRUST_TRUSTED; }
 
 // ---- tasks (no scheduler on the host) --------------------------------------
 /* Q212 closed: this returned HB_ERR, so any app that starts a task rendered as failed - a state the device

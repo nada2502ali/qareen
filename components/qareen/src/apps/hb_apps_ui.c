@@ -53,6 +53,42 @@ static int s_compact;      /* the last body_for call had to go compact */
 static int s_rows_stacked = -1;   /* Q306: the shape this page's rows share, -1 while each row decides */
 static void fit_note(const char *fmt, ...);   /* Q284 closed: the body's shortfall is one of the losses it names */
 static int s_shortfall;    /* px the record is short of three rows, 0 when it is not */
+static int s_band_next;    /* Q13: px the next body_for must leave above the body */
+static int s_band_taken;   /* Q13: px the last body_for left, 0 when the page reserved no band */
+
+void hb_app_band_reserve(int h) { s_band_next = h > 0 ? h : 0; }
+int hb_app_band_reserved(void) { return s_band_taken; }
+
+/* The band's height, measured from the face it is drawn in and the width the panel's padding leaves, so a narrow
+ * panel wraps the sentence and reserves the lines it really takes instead of a number chosen on one board. */
+int hb_app_band_h_for(const char *text)
+{
+    if (!text || !*text) return 0;
+    const int dh = (int)lv_display_get_vertical_resolution(NULL);
+    const int pad = dh < 200 ? 3 : (dh <= 240 ? 6 : 12);
+    const int w = (int)lv_display_get_horizontal_resolution(NULL) - 2 * pad;
+    lv_point_t sz = {0, 0};
+    lv_txt_get_size(&sz, text, hb_fonts()->f_xs, 0, 2, (lv_coord_t)w, LV_TEXT_FLAG_NONE);
+    return (int)sz.y + 4;
+}
+
+lv_obj_t *hb_app_band(lv_obj_t *panel, const char *text, uint32_t col)
+{
+    if (!panel || !text || !*text) return NULL;
+    /* The label is left at its own wrapped height on purpose: the font measurement that reserved the band is the
+     * planning number, and the panel's content width is narrower than the display, so the sentence can take one more
+     * line than the plan said. The page reads the height the band really drew and sizes the body to it, which is what
+     * keeps the sentence from overlapping the first row. */
+    lv_obj_t *l = hb_label(panel, text, col, hb_fonts()->f_xs);
+    if (!l) return NULL;
+    lv_obj_set_width(l, lv_pct(100));
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    /* hb_label() is a one-line label and carries a one-line height; a wrapped sentence given that height draws its
+     * remaining lines outside its own box, over the row below it. The height is content here, and the page reads it. */
+    lv_obj_set_height(l, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_bottom(l, 4, 0);
+    return l;
+}
 
 int hb_app_body_compact(void) { return s_compact; }
 /* Q284 closed: the shortfall was computed and read by nothing. It is the number of pixels by which the body is
@@ -107,6 +143,11 @@ int hb_app_body_for(int bar_h)
     const int region = hb_ui_app_region_max();
     const int floor_px = 3 * rh;
     int avail = region - bar_h - gap - chrome;
+    /* Q13: the band a page reserved comes out of the body before it is rounded to whole rows, so the body still
+     * ends on a row boundary and the sentence above it is the part that cannot move. */
+    s_band_taken = s_band_next;
+    s_band_next = 0;
+    avail -= s_band_taken;
     s_compact = 0;
     /* Whole rows, not whole lines: everything this body holds is a row of rh, so a body sized in line
      * boxes of 15 could hold whole rows only by luck, and on the smallest panel that luck cost a row. */
@@ -117,7 +158,7 @@ int hb_app_body_for(int bar_h)
     if ((avail / rh) * rh < floor_px && bar_h > 0) {
         /* Compact: the section header, the gap and the card's chrome all go, because the record is the
          * page. Nothing else is allowed to give. */
-        avail = region - bar_h;
+        avail = region - bar_h - s_band_taken;
         s_compact = 1;
     }
     int body = (avail / rh) * rh;
@@ -226,7 +267,11 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     for (uint32_t i = 0; i < lv_obj_get_child_count(panel); i++) {
         lv_obj_t *k = lv_obj_get_child(panel, (int32_t)i);
         if (!k || !lv_obj_check_type(k, &lv_label_class)) break;
-        title += (int32_t)lv_obj_get_style_text_font(k, 0)->line_height + 2;
+        /* A label's own drawn height, not its font's one line: the band above the body is a wrapped sentence of
+         * three or four lines, and reserving one line for it drew the body over the sentence (measured on t-deck,
+         * body at y=18 under a 52 px band). Before layout the height is 0, and then the line box is the answer. */
+        const lv_coord_t kh = lv_obj_get_height(k);
+        title += (kh > 0 ? (int32_t)kh : (int32_t)lv_obj_get_style_text_font(k, 0)->line_height) + 2;
     }
     const bool has_title = title > 0;
     /* A compact panel spends nothing on itself: its padding goes with its header, because the two of

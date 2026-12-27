@@ -73,6 +73,14 @@ int hb_app_body_bottom(void);
 void hb_app_body_bottom_reset(void);
 int hb_app_panel_chrome(void);
 int hb_app_body_for(int bar_h);
+/* Q13: a band above the body, reserved before the body is sized and drawn between the panel's title and the body.
+ * The verdict on a page must never be the part that scrolls, and on a panel that holds two rows there is no room
+ * for it inside the body: the page reserves it, the body rounds to whole rows in what is left, and the rows below
+ * scroll to the ones the panel cannot hold. */
+void hb_app_band_reserve(int h);
+int hb_app_band_h_for(const char *text);
+int hb_app_band_reserved(void);
+lv_obj_t *hb_app_band(lv_obj_t *panel, const char *text, uint32_t col);
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h);
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color);
 /* The text this row's label was built with, or NULL. The frame checker compares it

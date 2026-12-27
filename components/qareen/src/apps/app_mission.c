@@ -278,6 +278,11 @@ static bool mission_page_turn(int dir)
  * that runs. The draw sites below use these same constants, so there is nothing to drift from. */
 static const char *const ROW_COUNTS[] = { "Bound", "Expiry", "Out of scope", "Gate refusals", NULL };
 static const char *const ROW_RECORD[] = { "Case", "Artifacts", "Name", NULL };
+/* Q13: how the records are vouched for, in one sentence, drawn in the band above the RECORD page's body. It is the
+ * page's verdict, and a verdict that sits in the scrolling content is a verdict a person can be looking past - the
+ * reason app-deauth's band exists. The words are the ones the records themselves carry. */
+static const char UNSEALED_SENTENCE[] =
+    "NOT SEALED: this device has no provisioning key, so every record is written unsealed and says so in its own bytes";
 static const char *const ROW_OWNER[]  = { "Target", "Token", "Operator", NULL };
 static const char *const TRUST_UNPROVISIONED = "No key has been trusted on this device.";
 static const char *const TRUST_TRUSTED_PREFIX = "Trusted key";
@@ -390,10 +395,9 @@ static void render(void)
         hb_app_row(s_body, ROW_RECORD[2], hb_scope_active() ? sc->name : "-", HB_C_TXT2);
         /* Q652 part 3: every record this device writes says in its own bytes how it is vouched for, and the page says
          * the same thing in words rather than leaving the reader to open a record. The sentence is drawn only when it
-         * is true: a provisioned board says nothing here, because there is nothing missing. */
-        if (!hb_evidence_sealing())
-            hb_app_note(s_body, "NOT SEALED: this device has no provisioning key, so every record is written unsealed "
-                                "and says so in its own bytes", HB_C_WARN);
+         * is true: a provisioned board says nothing here, because there is nothing missing. Q13: it is in the band
+         * above this body, not in it - this body holds three rows on the wide panels and two on the narrow ones, and a
+         * note appended after them was the part that scrolled away (measured: the note was created and never drawn). */
     }
 
     /* ---- OWNER: who is acting, and on what. ----------------------------------------------------------- */
@@ -693,10 +697,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     }
     lv_obj_update_layout(bar);
     hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     /* Compact when the panel cannot give the record three rows with the header and the gap in place: the
      * header and the gap go, the record stays. */
-    const int compact = hb_app_body_compact();
+    int compact = hb_app_body_compact();
     /* The screen opens on the first page every time. A remembered page is a screen a person can be lost on, and
      * the state of the device is the reason they opened it. The harness names a page so each one can be framed;
      * the frame proves the page's content fits, not that a press reaches it. */
@@ -710,6 +713,22 @@ static lv_obj_t *view(lv_obj_t *parent)
         }
     }
 #endif
+    /* Q13: the band is reserved before the body is sized, so the sentence has its own height and the body still
+     * rounds to whole rows in what is left. Only the RECORD page carries it: that page's subject is the records and
+     * how they are vouched for, and a provisioned device has nothing to say. It is decided here, after the page is
+     * known and before the panel is built, because the page is what decides it. */
+    bool band = (s_page == MP_RECORD) && !hb_evidence_sealing();
+    if (band) hb_app_band_reserve(hb_app_band_h_for(UNSEALED_SENTENCE));
+    int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    /* A panel that cannot hold the band and one row of the record is a panel the band does not fit: the band gives
+     * its height back and the page draws as it did, because a page whose body holds no row at all has traded a
+     * sentence that scrolls away for a record that is not there. Measured on the 240x135 board, which is the one this
+     * fires on; the frame record names it and the register carries the cost. */
+    if (band && hb_app_rows_max() < 1) {
+        hb_app_band_reserve(0);
+        body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+        band = false;
+    }
     char ttl[24];
     page_title(ttl, sizeof ttl);
     /* A compact panel drops the page's own title line, so on that board the counter moves into the top bar, where the
@@ -723,6 +742,18 @@ static lv_obj_t *view(lv_obj_t *parent)
         hb_ui_set_app_title(NULL);
     }
     lv_obj_t *p = hb_app_panel(parent, (compact || s_first_use) ? NULL : ttl, body_h);
+    /* Q13: above the body, below the title, in the panel's own flow - so it is drawn first and cannot scroll. The
+     * band draws at the height its own wrapping takes, and the body is sized again from the height it really drew:
+     * the font measurement can be one line short of the panel's narrower content width, and a body sized from the
+     * plan instead of the drawing is a body whose first row the sentence sits on top of (measured on t-deck). */
+    if (band) {
+        lv_obj_t *bl = hb_app_band(p, UNSEALED_SENTENCE, HB_C_WARN);
+        lv_obj_update_layout(p);
+        const int real = bl ? (int)lv_obj_get_height(bl) + 4 : 0;
+        if (real > 0) hb_app_band_reserve(real);
+        body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+        if (body_h < hb_app_row_h()) body_h = hb_app_row_h();
+    }
     /* The title line is the navigation: it says which page this is and how many there are, and it is the thing the
      * key handler rewrites when a press moves. A page you cannot see you are on is a page you cannot leave. */
     s_title = NULL;
