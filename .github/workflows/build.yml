@@ -15,7 +15,10 @@ name: build
 # T-Embed CC1101, and offering it as another board's image is the defect docs/BOARD-IMAGES.md exists to end.
 on:
   push:
-    tags: [ 'v*' ]
+    # 'v*' matched every tag that starts with the letter v, and the verdict tags the gates dispatcher makes start
+    # with 'v' too: pushing verdict-37659333 ran this workflow and its release job, on a tag that is a verdict and
+    # not a release. A release tag is v followed by a digit.
+    tags: [ 'v[0-9]*' ]
   workflow_dispatch:
 
 # The build job runs inside the ESP-IDF container, where the checkout is owned by a different uid than the
@@ -127,7 +130,9 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    # The same rule as the trigger, stated where the job is: a release is published from a release tag, never from
+    # a verdict tag, and the dispatcher makes one of those per commit it has to judge.
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, 'verdict-')
     runs-on: ubuntu-22.04
     permissions:
       contents: write

@@ -85,12 +85,12 @@ def _detail(e):
         return str(e)
 
 
-def missing_commits():
+def missing_commits(flag="--list-missing"):
     """The commits check_verdicts would call missing, from check_verdicts itself."""
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     gate = os.path.join(root, "host", "tests", "check_verdicts.py")
     try:
-        out = subprocess.run([sys.executable, gate, "--list-missing"], cwd=root,
+        out = subprocess.run([sys.executable, gate, flag], cwd=root,
                              capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
         say("error", "dispatch_missing: check_verdicts could not be run (%s), so nothing was dispatched" % e)
@@ -136,6 +136,14 @@ def main():
     shas = missing_commits()
     if shas is None:
         return 0
+    # A commit whose newest device-build concluded failure HAS a verdict - the gate asks whether it was judged -
+    # but it may be a failure of the ref it was judged from, which is our fault and not the commit's. It gets one
+    # more offer, through its tag: the per-tag idempotence below means a commit that fails a run on that tag is
+    # not offered again, so this cannot become a loop on a genuinely broken commit.
+    failed = missing_commits("--list-failed") or []
+    for sha in failed:
+        if sha not in shas:
+            shas.append(sha)
     if not shas:
         say("notice", "dispatch_missing: every device-changing commit in the window carries a verdict or is covered "
             "by a later one; nothing to dispatch")

@@ -221,10 +221,17 @@ def main(argv):
     repo = os.environ.get("GITHUB_REPOSITORY", "nada2502ali/qareen")
     commits = 20
     list_missing = False
+    list_failed = False
     i = 1
     while i < len(argv):
         if argv[i] == "--commits" and i + 1 < len(argv):
             commits = int(argv[i + 1]); i += 2
+        elif argv[i] == "--list-failed":
+            # Q12: the commits whose newest device-build concluded failure. A failure IS a verdict - the gate's
+            # question is whether the commit was judged - but a commit judged by a run the dispatcher made on a
+            # broken ref name is a commit judged by a mistake, and the dispatcher uses this list to offer it one
+            # more run through its tag. It is not an excuse: a commit that fails its own run stays failed.
+            list_failed = True; i += 1
         elif argv[i] == "--list-missing":
             # Q12: the dispatcher reads this list, so the answer to "which commits are unjudged" comes from
             # this gate rather than from a second copy of its rules.
@@ -250,6 +257,7 @@ def main(argv):
     covered = []
     judged = {}          # sha -> True when it carries a concluded device-build verdict
     judged_by = {}       # sha -> the check-run id that verdict was read from
+    failed = []          # shas whose newest concluded device-build concluded failure
     needed = 0
     running = os.environ.get("GITHUB_SHA", "")
     for sha in shas:
@@ -272,6 +280,8 @@ def main(argv):
         judged[sha] = has_verdict
         if job is not None:
             judged_by[sha] = job.get("id")
+        if concluded is not None and concluded.get("conclusion") == "failure":
+            failed.append(sha)
         if awaiting_this_run(sha, status, running):
             awaiting.append(sha[:8])
         elif job is None:
@@ -327,6 +337,10 @@ def main(argv):
         print("check_verdicts: none of the last %d commit(s) on %s changes anything a device build compiles - "
               "the classification is wrong, not the product" % (len(shas), repo))
         return 1
+    if list_failed:
+        for sha in failed:
+            print(sha)
+        return 0
     if missing and list_missing:
         for sha, why in missing:
             print(sha)
