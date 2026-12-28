@@ -11,6 +11,7 @@
 #include "hb_apps.h"
 #include "hb_detect.h"
 #include "hb_findings.h"
+#include "hb_finding_record.h"
 #include "hb_sys.h"
 #include "hb_hal.h"
 #include "hb_log.h"
@@ -254,6 +255,20 @@ static void page_fill(void)
 
     /* The permanent sentence for this board, in every state, for the reason A1's page carries it: a person reading one
      * state must not have to read the others to know what the radio covers. */
+    /* Q877: what the record says about itself. Drawn only once a finding has been written, because before that there
+     * is nothing to describe - and the unsealed case is the device's own, not a page's opinion. */
+    if (hb_finding_record_state()[0]) {
+        const bool sealed = strstr(hb_finding_record_state(), "unsealed") == NULL;
+        /* The waiting count is the cap's own report: a bound that is reached is said out loud rather than looking like
+         * a write that happened. */
+        char rec[96];
+        const size_t waiting = hb_finding_record_pending();
+        if (waiting) snprintf(rec, sizeof rec, "%s, %u waiting", hb_finding_record_state(), (unsigned)waiting);
+        else snprintf(rec, sizeof rec, "%s", hb_finding_record_state());
+        hb_sheet_row_static(pg.body, "Records", "findings written to the card",
+                            rec, sealed ? HB_C_TXT2 : HB_C_WARN, false);
+    }
+
     hb_sheet_row_static(pg.body, "Coverage", "this build hears 2.4 GHz only", "no 5 GHz", HB_C_TXT2, false);
 
     {
@@ -266,6 +281,10 @@ static void page_fill(void)
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
+    /* Q877: the findings that reached the ring since the last tick are written down here, on the UI thread.
+     * The radio callback cannot do it - a flash write there stalls the receiver - and this is the thread that
+     * already has the tick. */
+    hb_finding_record_drain();
     /* Rebuilt rather than patched: the state word, the sentence and the rows are one reading, and a page that updated
      * some of them could show a state beside another state's numbers. */
     page_fill();

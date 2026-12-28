@@ -42,3 +42,7 @@ size_t hb_findings_list(hb_finding_t *out, size_t max);
 
 /* The newest finding for one rule, or false when that rule has none. */
 bool hb_findings_latest(hb_rule_t r, hb_finding_t *out);
+/* Q877: the newest sequence, and the findings after one - oldest first, with their timestamps. The record writer reads
+ * what it has not written yet through these two rather than keeping a second list of what it has. */
+uint32_t hb_findings_seq(void);
+size_t hb_findings_since(uint32_t after, hb_finding_t *out, uint32_t *ts_out, size_t max);

@@ -6,6 +6,9 @@
 typedef struct {
     hb_finding_t f;
     uint32_t ts_ms;
+    /* Q877: the order a finding arrived in, so the record writer can tell which ones it has already written without a
+     * second table. Monotone across a reset-free life and zeroed with everything else on a reset. */
+    uint32_t seq;
 } entry_t;
 
 static entry_t s_ring[HB_FINDINGS_RING];
@@ -13,6 +16,7 @@ static size_t s_head;        /* next write */
 static size_t s_len;
 static uint32_t s_per_rule[HB_RULE_COUNT];
 static uint32_t s_total;
+static uint32_t s_seq;
 static uint32_t s_dropped;
 /* The window the dropped detail covered. A count alone says "something was lost"; the range says when, which is the
  * difference between a summary and a silence. Both are the caller's timestamps, the same unit the ring stores. */
@@ -24,6 +28,7 @@ void hb_findings_reset(void)
     memset(s_per_rule, 0, sizeof s_per_rule);
     s_head = s_len = 0;
     s_total = s_dropped = 0;
+    s_seq = 0;
     s_drop_first_ms = s_drop_last_ms = 0;
 }
 
@@ -48,6 +53,7 @@ bool hb_findings_add(const hb_finding_t *f, uint32_t ts_ms)
     }
     s_ring[s_head].f = *f;
     s_ring[s_head].ts_ms = ts_ms;
+    s_ring[s_head].seq = ++s_seq;
     s_head = (s_head + 1) % HB_FINDINGS_RING;
     if (s_len < HB_FINDINGS_RING) s_len++;
     return kept;
@@ -91,4 +97,22 @@ bool hb_findings_latest(hb_rule_t r, hb_finding_t *out)
         }
     }
     return false;
+}
+
+uint32_t hb_findings_seq(void) { return s_seq; }
+
+size_t hb_findings_since(uint32_t after, hb_finding_t *out, uint32_t *ts_out, size_t max)
+{
+    if (!out || max == 0) return 0;
+    size_t n = 0;
+    /* Oldest first: the ring is walked from its oldest live entry to its newest, so a record's order is the order the
+     * findings happened in, not the order the ring happens to hold them. */
+    for (size_t i = s_len; i > 0 && n < max; i--) {
+        const size_t at = (s_head + HB_FINDINGS_RING - i) % HB_FINDINGS_RING;
+        if (s_ring[at].seq <= after) continue;
+        out[n] = s_ring[at].f;
+        if (ts_out) ts_out[n] = s_ring[at].ts_ms;
+        n++;
+    }
+    return n;
 }
