@@ -97,6 +97,12 @@ typedef struct {
     bool twin_sec_fired;
     bool baseline_fired;
     bool downgrade_fired;
+    /* A4: the inventory's own numbers. The signal is a decaying average at 1/8 because one frame's RSSI is noise, and
+     * wps records whether the element was ever advertised for this address - not whether the AP has it. */
+    int16_t rssi_avg;
+    bool have_rssi;
+    bool wps;
+    uint32_t frames;
 } ssid_ev_t;
 
 typedef struct {
@@ -110,6 +116,11 @@ static size_t s_dev_head, s_dev_n;
 static deauth_bss_t s_dbss[MAX_BSS];
 static ssid_ev_t s_ssid[MAX_SSID];
 static size_t s_ssid_n;
+/* A4: addresses the table could not hold, and the per-channel frame counts with the time they measured. */
+static uint32_t s_ssid_dropped;
+#define MAX_CHAN_COUNT 14
+static uint32_t s_chan_count[MAX_CHAN_COUNT];
+static uint32_t s_chan_first_ms, s_chan_last_ms;
 static uint32_t s_probe[MAX_EVENTS];
 static size_t s_probe_head, s_probe_n;
 static uint32_t s_probe_fired_at;
@@ -140,6 +151,9 @@ void hb_detect_reset(void)
     memset(s_dev, 0, sizeof(s_dev)); s_dev_head = s_dev_n = 0;
     memset(s_dbss, 0, sizeof(s_dbss));
     memset(s_ssid, 0, sizeof(s_ssid)); s_ssid_n = 0;
+    s_ssid_dropped = 0;
+    memset(s_chan_count, 0, sizeof(s_chan_count));
+    s_chan_first_ms = s_chan_last_ms = 0;
     memset(s_karma, 0, sizeof(s_karma)); s_karma_n = 0;
     memset(s_storm, 0, sizeof(s_storm)); s_storm_n = 0;
     s_storm_dropped = 0;
@@ -503,6 +517,7 @@ static ssid_ev_t *ssid_slot(const hb_frame_t *f, const char *ssid)
                 age_ms(f->ts_ms, s_ssid[oldest].last_seen)) oldest = i;
         memset(&s_ssid[oldest], 0, sizeof(s_ssid[oldest]));
         s_ssid[oldest].first_seen = f->ts_ms;
+        s_ssid_dropped++;
         return &s_ssid[oldest];
     }
     ssid_ev_t *e = &s_ssid[s_ssid_n++];
@@ -539,6 +554,12 @@ static size_t rule_beacon(const hb_frame_t *f, hb_finding_t *out, size_t max)
     e->cls = (uint8_t)hb_sec_class_of(f); e->pmf = f->pmf; e->chan = f->chan;
     e->last_seen = f->ts_ms;
     e->rand_mac = mac_randomised(f->bssid);
+    /* A4's inventory, updated where the entry is: a decaying average at 1/8 (one sample is that sample), the count of
+     * beacons heard for this address, and whether the WPS element was ever advertised for it. */
+    e->rssi_avg = e->have_rssi ? (int16_t)(((int32_t)e->rssi_avg * 7 + (int32_t)f->rssi) / 8) : (int16_t)f->rssi;
+    e->have_rssi = true;
+    e->wps = e->wps || f->wps;
+    if (e->frames < 0xFFFFFFFFu) e->frames++;
 
     uint32_t distinct = 0, rand = 0;
     for (size_t i = 0; i < s_ssid_n; i++) {
@@ -813,6 +834,13 @@ size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max)
         n = rule_deauth(f, out, max);
         break;
     case HB_FR_BEACON:
+        /* A4: the per-channel load, counted where every beacon passes and over the span it measured. */
+        if (f->chan >= 1 && f->chan <= MAX_CHAN_COUNT) {
+            if (s_chan_count[f->chan - 1] == 0 && s_chan_first_ms == 0) s_chan_first_ms = f->ts_ms;
+            s_chan_count[f->chan - 1]++;
+            s_chan_last_ms = f->ts_ms;
+            if (s_chan_first_ms == 0) s_chan_first_ms = f->ts_ms;
+        }
         n = rule_beacon(f, out, max);
         n += rule_twin(f, out + n, max - n);
         n += rule_storm(f, out + n, max - n);
@@ -874,6 +902,11 @@ size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t ch
             fr.ssid_len = l;
             memcpy(fr.ssid, &f[i + 2], l);
             fr.ssid[l] = 0;
+        } else if (id == 221 && l >= 4 && f[i + 2] == 0x00 && f[i + 3] == 0x50 && f[i + 4] == 0xF2 &&
+                   f[i + 5] == 0x04) {
+            /* A4: the WPS vendor element - OUI 00-50-F2, type 04. A flag, never a verdict: an AP that does not
+             * advertise it may still have it, and the page says "advertised" or "not advertised" for that reason. */
+            fr.wps = true;
         } else if (id == 48 && !rsn_seen) {
             rsn_seen = true;
             hb_rsn_info_t r;
@@ -951,3 +984,56 @@ const char *hb_rule_false_positives(hb_rule_t r)
 
 /* A3's numbers for the page: the window's own reading, the same one the rule fired on. */
 void hb_detect_storm(hb_storm_t *out) { if (out) *out = s_storm_view; }
+
+/* --- A4 NEIGHBOURHOOD: the inventory the page draws ------------------------------------------- */
+uint32_t hb_detect_aps_dropped(void) { return s_ssid_dropped; }
+
+size_t hb_detect_aps(hb_ap_t *out, size_t max)
+{
+    if (!out || max == 0) return 0;
+    /* Insertion into the output in the order the page draws them: channel first, then the stronger signal, then the
+     * address as a tie-break so two equal rows cannot swap places between frames. */
+    size_t n = 0;
+    for (size_t i = 0; i < s_ssid_n && i < MAX_SSID; i++) {
+        const ssid_ev_t *e = &s_ssid[i];
+        if (!e->live) continue;
+        size_t at = n;
+        for (size_t j = 0; j < n; j++) {
+            const hb_ap_t *o = &out[j];
+            const bool after = (o->chan > e->chan) ||
+                               (o->chan == e->chan && o->rssi < e->rssi_avg) ||
+                               (o->chan == e->chan && o->rssi == e->rssi_avg && memcmp(o->bssid, e->bssid, 6) > 0);
+            if (after) { at = j; break; }
+        }
+        if (n == max && at == n) continue;   /* the row would fall off the end */
+        const size_t last = n < max ? n : max - 1;
+        for (size_t j = last; j > at; j--) out[j] = out[j - 1];
+        hb_ap_t *r = &out[at];
+        memset(r, 0, sizeof(*r));
+        /* e->ssid is a 33-byte field of the table, so the copy is bounded by its own size; the explicit precision says
+         * so to the compiler, which cannot see that from the field's declared length. */
+        snprintf(r->ssid, sizeof r->ssid, "%.32s", e->ssid);
+        memcpy(r->bssid, e->bssid, 6);
+        r->chan = e->chan;
+        r->rssi = e->rssi_avg;
+        r->cls = e->cls;
+        r->pmf = e->pmf;
+        r->wps = e->wps;
+        r->named = e->named;
+        r->frames = e->frames;
+        if (n < max) n++;
+    }
+    return n;
+}
+
+void hb_detect_chan_load(uint16_t chan, uint32_t *fps, uint32_t *elapsed_ms)
+{
+    if (fps) *fps = 0;
+    if (elapsed_ms) *elapsed_ms = 0;
+    if (chan == 0 || chan > MAX_CHAN_COUNT) return;
+    const uint32_t span = s_chan_last_ms > s_chan_first_ms ? (s_chan_last_ms - s_chan_first_ms) : 0;
+    if (elapsed_ms) *elapsed_ms = span;
+    /* Frames per second over the time it actually measured, never over a lifetime: a number without its span is a
+     * number that cannot be compared to the next one. */
+    if (fps && span > 0) *fps = (uint32_t)(((uint64_t)s_chan_count[chan - 1] * 1000u) / span);
+}

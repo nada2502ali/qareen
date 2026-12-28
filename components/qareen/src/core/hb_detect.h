@@ -64,6 +64,9 @@ typedef struct {
     uint8_t pmf;                  // hb_pmf_t
     int8_t rssi;
     uint16_t chan;
+    /* A4: the WPS vendor element was in this beacon (221, OUI 00-50-F2, type 0x04). Its presence is a flag; its absence
+     * is not "off", because a beacon may simply not advertise it. */
+    bool wps;
 } hb_frame_t;
 
 typedef enum {
@@ -118,6 +121,25 @@ typedef struct {
     uint8_t  local_ratio;    /* new_local as a percentage of new_bssids, 0 when the window is empty */
 } hb_storm_t;
 void hb_detect_storm(hb_storm_t *out);
+/* A4 NEIGHBOURHOOD's inventory: one row per access point, in the order the page draws them - channel first, then the
+ * stronger signal. rssi is a decaying average, not the newest sample, because one frame's signal is noise. */
+typedef struct {
+    char ssid[33];
+    uint8_t bssid[6];
+    uint16_t chan;
+    int16_t rssi;
+    uint8_t cls;              /* hb_sec_class_t */
+    uint8_t pmf;              /* hb_pmf_t */
+    bool wps;                 /* the WPS element was advertised */
+    bool named;               /* the SSID is not hidden */
+    uint32_t frames;          /* beacons heard for this address in this session */
+} hb_ap_t;
+/* Fills up to max rows, ordered by channel then by signal, and returns how many. */
+size_t hb_detect_aps(hb_ap_t *out, size_t max);
+/* How many addresses the table could not hold: a count that stopped counting says so. */
+uint32_t hb_detect_aps_dropped(void);
+/* Frames per second on one channel, over the time it actually measured (0 when nothing has been heard on it). */
+void hb_detect_chan_load(uint16_t chan, uint32_t *fps, uint32_t *elapsed_ms);
 void hb_detect_reset(void);
 
 /* Retained findings: the mirror keeps what it decided. A finding used to live
