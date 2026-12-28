@@ -82,10 +82,11 @@ static hb_result_t watch_begin(void)
     s_held = true;
     const hb_region_policy_t *pol = hb_region_policy(hb_region_current());
     s_chan = pol->chan_min;
-    /* Not hb_detect_reset() here: the reset logs "tables cleared, baseline included" by design, and the harness
-     * refuses a frame whose app logs - measured: `render: app-rogueap logged detect line: tables cleared, baseline
-     * included - a frame that logs is a frame hiding something`, exit 6 on all five boards. The tables are cleared
-     * where a session ends instead, so the next one starts from nothing and no frame carries the line. */
+    /* The detector's tables are not cleared here, for two reasons that point the same way. Clearing logs ("tables cleared, baseline
+     * included"), and the harness refuses a frame whose app logs - measured, exit 6 on all five boards. And the
+     * erase takes the baseline with it, which is the person's own data: check_records refuses a state-changing call
+     * from a function that reaches no record path, and it is right - a watch that wipes what it was told to watch
+     * for is not a watch. The detector's own windows age the findings out; the tables are not this app's to clear. */
     s_beacons = 0;
     s_first_ms = s_last_ms = 0;
     if (hb_hal_wifi_promiscuous("rogueap", true, frame_cb) != HB_OK) {
@@ -106,9 +107,13 @@ static hb_result_t watch_begin(void)
     return HB_OK;
 }
 
+/* Q364's lesson, carried from app-deauth: a start that returns void loses the refusal, and check_start_hooks
+ * refuses a hook that does work and then returns HB_OK, because the framework cannot hear that the work failed. The
+ * registered hook is one call and one result. */
+static hb_result_t start_watch(void) { return watch_begin(); }
+
 static void stop_watch(void)
 {
-    hb_detect_reset();
     if (!s_monitoring) return;
     hb_hal_wifi_promiscuous("rogueap", false, NULL);
     if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "rogueap");
@@ -267,7 +272,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 static const hb_app_t APP = {
     .id = "rogueap", .name = "Rogue AP", .summary = "A second access point wearing a known name",
     .cat = HB_CAT_DEFENSIVE, .perms = 0, .icon = "shield",
-    .start = watch_begin, .stop = stop_watch, .view = view,
+    .start = start_watch, .stop = stop_watch, .view = view,
 };
 
 void hb_app_rogueap_register(void) { hb_app_register(&APP); }
