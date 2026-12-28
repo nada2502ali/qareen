@@ -110,8 +110,8 @@ invisible to this board" - on every screen, in every state, because it is true i
 ## Evidence
 
 One row per finding, written when the finding starts rather than every frame: the two addresses, the SSID, the
-field that differed with both values, the channel, and the window it was seen in. It goes through the same writer
-as A1's, so an unprovisioned device writes it unsealed and says so (Q13).
+field that differed with both values, the channel, and the window it was seen in. It goes through the writer A1, A2 and A3 share - `hb_finding_record_drain()`, once a second on the UI thread and never
+in the radio callback - so an unprovisioned device writes it unsealed and says so (Q13, Q877).
 
 ## The claim row
 

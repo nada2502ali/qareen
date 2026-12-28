@@ -19,7 +19,7 @@ detect one. If this app cannot show its own state honestly, no later app will.
 | region caps | `hb_region.c` | hops only the channels the region allows, and says which |
 | the permission gate | `hb_app.c` at launch | declares no scope and no arming: it transmits nothing and reads only the air |
 | the findings engine | `hb_findings.c` ring and per-rule counts | used for the edge findings, not for the severity |
-| evidence log | `hb_evidence_write()` through the chain | one record per finding and one per session end |
+| evidence log | `hb_evidence_write()` through the chain, from `hb_finding_record_drain()` | one record per finding, with the rule name, the reading, the window, the channel and the coverage limit; a session-end record is not written yet and this line says so rather than implying it (Q877) |
 | **the rolling window** | - | new: counts per second over a 20 s window, with the window's own start and length recorded |
 | **the classification** | deauth counted, not classified | new: broadcast vs targeted, reason code, protected (802.11w) or not, transmitter address |
 | **the split detector** | - | new: a held severity for display, an edge finding for the record |
