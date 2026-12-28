@@ -108,6 +108,16 @@ typedef struct {
     bool blind;                   // the frames cannot be seen on this network
 } hb_finding_t;
 
+/* A3 FAKE AP STORM's numbers: what the window holds, read by the rule and by the page from one place so the screen
+ * and the finding cannot disagree. same_prefix is 0 until the page asks for it; the rule does not need it. */
+typedef struct {
+    uint32_t new_bssids;     /* distinct addresses first seen inside the window */
+    uint32_t new_local;      /* of those, how many carry a locally administered address */
+    uint32_t dropped;        /* addresses the table could not hold - counted, never dropped silently */
+    uint32_t window_ms;
+    uint8_t  local_ratio;    /* new_local as a percentage of new_bssids, 0 when the window is empty */
+} hb_storm_t;
+void hb_detect_storm(hb_storm_t *out);
 void hb_detect_reset(void);
 
 /* Retained findings: the mirror keeps what it decided. A finding used to live

@@ -132,6 +132,9 @@ static size_t s_storm_n;
  * read as a smaller storm, which is the one direction this number must not go wrong in. */
 static uint32_t s_storm_dropped;
 static bool s_storm_fired;
+/* What the page reads. One struct rather than four getters, so the numbers on the screen and the numbers the rule
+ * fired on are the same reading of the same window. */
+static hb_storm_t s_storm_view;
 void hb_detect_reset(void)
 {
     memset(s_dev, 0, sizeof(s_dev)); s_dev_head = s_dev_n = 0;
@@ -141,6 +144,7 @@ void hb_detect_reset(void)
     memset(s_storm, 0, sizeof(s_storm)); s_storm_n = 0;
     s_storm_dropped = 0;
     s_storm_fired = false;
+    memset(&s_storm_view, 0, sizeof(s_storm_view));
     memset(s_probe, 0, sizeof(s_probe)); s_probe_head = s_probe_n = 0;
     s_probe_fired_at = 0;
     s_probe_fired = false;
@@ -636,6 +640,12 @@ static size_t rule_storm(const hb_frame_t *f, hb_finding_t *out, size_t max)
     }
     /* The largest group of addresses sharing an SSID prefix: the survey's "38 of them carrying the same SSID pattern".
      * A group of two means nothing, so the row is only drawn from three up. */
+    s_storm_view.new_bssids = n;
+    s_storm_view.new_local = loc;
+    s_storm_view.dropped = dropped;
+    s_storm_view.window_ms = W_STORM_MS;
+    s_storm_view.local_ratio = n ? (uint8_t)((loc * 100u) / n) : 0;
+
     if (n < N_STORM_ALERT) { s_storm_fired = false; return 0; }
     if (s_storm_fired) return 0;   /* one storm, one finding: the count keeps rising, the event does not repeat */
     s_storm_fired = true;
@@ -938,3 +948,6 @@ const char *hb_rule_false_positives(hb_rule_t r)
     default: return "";
     }
 }
+
+/* A3's numbers for the page: the window's own reading, the same one the rule fired on. */
+void hb_detect_storm(hb_storm_t *out) { if (out) *out = s_storm_view; }
