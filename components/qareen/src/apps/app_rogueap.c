@@ -197,6 +197,18 @@ static void page_fill(void)
     hb_sheet_page_begin(&pg, s_parent, "QAREEN > DEFENSIVE > ROGUE AP", "ROGUE AP", state_name(st));
     s_page = pg.page;
     hb_sheet_say_note(sent);
+    /* The verdict is drawn in the row the page reserved for it, which is what the design says the band is for: a
+     * verdict that scrolls is one a person can be looking past. Q15 found this page reserving the row and drawing
+     * nothing, so the sentence existed only in the stored text. */
+    {
+        const int16_t band_h = (int16_t)hb_sheet_say_h();
+        lv_obj_t *bl = hb_label(pg.page, sent, HB_C_WARN, hb_font_for_cell(5));
+        lv_label_set_long_mode(bl, LV_LABEL_LONG_WRAP);
+        lv_obj_set_pos(bl, 5, (lv_coord_t)(pg.body_y - band_h));
+        lv_obj_set_size(bl, (lv_coord_t)(W - 10), band_h);
+        lv_obj_set_style_pad_left(bl, 2, 0);
+        lv_obj_set_style_pad_top(bl, 1, 0);
+    }
 
     snprintf(b, sizeof(b), "%u", (unsigned)s_chan);
     hb_sheet_row_static(pg.body, "Channel", "the receiver's, not a sweep", b, HB_C_TXT2, false);
