@@ -187,6 +187,10 @@ lv_obj_t *hb_ui_page_begin(void)
     lv_obj_set_pos(pg, 0, 0);
     lv_obj_set_size(pg, lv_pct(100), lv_pct(100));
     lv_obj_clear_flag(pg, LV_OBJ_FLAG_SCROLLABLE);
+    /* The band's statics belong to the page that set them. A launcher page opened after an app page carried that app's
+     * sentence and its reserved row into the frame record, which is how band-drawn came to read a band on the home
+     * page of every board. */
+    hb_sheet_say_clear();
     hb_ui_page_register(pg);
     return pg;
 }
@@ -580,6 +584,11 @@ static void page_join_members(lv_obj_t *page)
 
 void hb_ui_show_home(void)
 {
+    /* The launcher page is not rebuilt when an app closes onto it, so the band's statics still held the app page's
+     * sentence and row: the home frame on every board reported a band it does not draw, carrying the Wi-Fi page's
+     * "Passive scan. Nothing is transmitted." (band-drawn, state-14). Cleared on the way back, where the app page stops
+     * being the page on the glass. */
+    hb_sheet_say_clear();
     /* Leaving by Home is leaving the app, so it is stopped here and every caller
      * gets the same teardown: the home control, Back, the recovery page and the
      * boot path all land here. Without it the app's timers kept running after its

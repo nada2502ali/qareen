@@ -421,6 +421,32 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
  * state it is in, read from the app rather than copied here, and the sentence the other state would have drawn is
  * asserted absent in that state's own words. Neither state stands in for the other, and no assertion is dropped. */
 /* Q789: the mission page's own words, read from the app rather than copied here. */
+/* Q15: the band a page reserved, measured from the widgets rather than asked for. The page stores its sentence
+ * (hb_sheet_say_note_text) and reserves a row for it (hb_sheet_say_row); this walks the page it drew and returns the
+ * text of the label that actually sits inside that row, "" when nothing does. A page that reserved the row and drew
+ * nothing therefore answers "" and the band-drawn gate fails it, which is the reading Q15 needed and did not have: the
+ * record agreed with the stored text while the glass showed a gap. */
+static void band_walk(lv_obj_t *o, int top, int bot, char *out, size_t cap)
+{
+    if (!o || out[0]) return;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o) && !out[0]; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (!c) continue;
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            lv_area_t a;
+            lv_obj_get_coords(c, &a);
+            const char *t = lv_label_get_text(c);
+            /* Whole label inside the row: a label half over the edge is the defect this reads for, and the body's
+             * first row starts below bot, so a label that straddles both is neither the band nor a row. */
+            if (t && t[0] && a.y1 >= top && a.y2 <= bot) {
+                snprintf(out, cap, "%s", t);
+                return;
+            }
+        }
+        band_walk(c, top, bot, out, cap);
+    }
+}
+
 /* What authorised this frame, for the record. The strip tells a person and this tells a program, and both say the
  * same thing: a frame drawn under the harness's fixture key is a fixture frame, and a record that named only the
  * scope would let a reader assume the stronger claim. NULL means no token was installed, which is a different
@@ -1558,6 +1584,28 @@ static void dump(const char *name)
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
+        /* Q15's number: the sheet band's sentence as the page stored it, and the height of the row it reserved for it.
+         * The rects below carry every drawn label with its box, so a checker can require the sentence to be drawn
+         * inside the row it was given - a page that reserves the row and draws nothing fails there, and a page whose
+         * sentence is drawn outside its row fails with both boxes in the message. */
+        fprintf(j, "\",\"say_h\":%d,\"say\":\"", hb_sheet_say_row());
+        json_esc(j, hb_sheet_say_note_text());
+        {
+            /* The row's top in page coordinates: the status bar is what the page's own boxes are measured under. */
+            char drawn[160] = "";
+            const int sy = hb_sheet_say_row();
+            lv_obj_t *body = hb_sheet_body();
+            if (sy > 0 && body) {
+                /* The row is measured from the glass: it ends where the body starts and is sy tall, whatever the
+                 * status bar's height happens to be on this board (the first version took its top from status_h and
+                 * found nothing on a 320x240 panel, where the page's own origin sits 19 px down, not 35). */
+                lv_area_t ba;
+                lv_obj_get_coords(body, &ba);
+                band_walk(lv_obj_get_parent(body), ba.y1 - sy, ba.y1 - 1, drawn, sizeof drawn);
+            }
+            fprintf(j, "\",\"say_drawn\":\"");
+            json_esc(j, drawn);
+        }
         fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
                    "\"hidden\":%d,\"hidden_surface\":\"%s\",\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
                    "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,"

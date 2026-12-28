@@ -359,6 +359,7 @@ GATES := \
   cbmc="QAREEN_ROOT=../.. python3 ../tests/check_cbmc.py" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
   ui-copy="rm -rf /tmp/hb-gate-ui-copy && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-ui-copy >/dev/null 2>&1 && HB_OUT_DIR=/tmp/hb-gate-ui-copy python3 ../tests/check_ui_copy.py" \
+  band-drawn="rm -rf /tmp/hb-gate-band && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-band >/dev/null 2>&1 && python3 ../tests/check_band_drawn.py /tmp/hb-gate-band" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \

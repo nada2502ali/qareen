@@ -735,9 +735,19 @@ static void sheet_body_offset_restore(void)
 }
 
 static char s_sheet_say[128];
+/* The height of the row the page reserved for that sentence. Read by the frame record, so a checker can hold the drawn
+ * label to the row it was given instead of trusting that a label exists somewhere on the page (Q15: two pages reserved
+ * the row and drew nothing, and nothing in the record could see the difference). */
+static int16_t s_say_row;
 
 void hb_sheet_say_note(const char *text) { snprintf(s_sheet_say, sizeof s_sheet_say, "%s", text ? text : ""); }
 const char *hb_sheet_say_note_text(void) { return s_sheet_say; }
+int hb_sheet_say_row(void) { return s_say_row; }
+/* A page that is not a sheet page still inherits these statics, and the home frame after the Wi-Fi page was carrying
+ * its sentence and its reserved row: the record said the launcher had a band and stored "Passive scan. Nothing is
+ * transmitted.", which is a sentence about a radio the launcher does not have (band-drawn, five boards). Every page
+ * open clears them, so what the record says about a page is about that page. */
+void hb_sheet_say_clear(void) { s_sheet_say[0] = 0; s_say_row = 0; }
 
 int hb_sheet_say_h(void)
 {
@@ -797,6 +807,7 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
      * frame the sweep ever read. Zero when there is nothing to say, so the body gets the space (D144 rule 1). */
     const int16_t row = (int16_t)s_sheet_reserve;
     s_sheet_reserve = 0;
+    s_say_row = row;
     const int16_t top = (int16_t)(head_h + 1 + row);
     const int16_t bot = (int16_t)(H - foot_h - 1);
     pg->page = page; pg->w = W; pg->h = H;

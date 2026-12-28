@@ -46,6 +46,12 @@ int hb_sheet_say_h(void);
  * guessing from pixels. Cleared when a page opens, so it always belongs to the page on the glass. */
 void hb_sheet_say_note(const char *text);
 const char *hb_sheet_say_note_text(void);
+/* The height of the row the page just built reserved for that sentence, 0 when it reserved none. The frame record
+ * carries it so a checker can hold the drawn label to its own row: Q15 was two pages that reserved the row and drew
+ * nothing in it, and a record without this number could not tell that page from one that drew it. */
+int hb_sheet_say_row(void);
+/* Clears both, for the pages that are not sheet pages: a launcher frame was carrying the app page's sentence. */
+void hb_sheet_say_clear(void);
 /* A row that is a fact, not an action: taken out of the ring and made not clickable. Every row is a focus stop and a
  * clickable object by default, which is right for a list a person walks with the ring - but a row with nothing behind it
  * is an affordance that answers nothing, which is the defect the launcher's dead stops were. A page that draws a row it
