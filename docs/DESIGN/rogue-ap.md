@@ -35,7 +35,7 @@ but the cost is a rule and a page, not a module.
 Already there: the promiscuous receive path and the radio lease (`hb_scanwin`, `app_deauth`), the pure-module
 pattern A1 established (no LVGL, no radio, no evidence write inside the module; the app feeds it frames and draws
 from it), `hb_detect.h` for shared severity, the band above the body for a verdict that must not scroll
-(`hb_app_band`, Q13), and the evidence writer.
+(`hb_sheet_page_reserve` + a label in that row, the way the Wi-Fi page draws its band), and the evidence writer.
 
 New: `HB_RULE_TWIN_MANY_SSID` in `hb_detect.c` with its cases in `test_detect.c`, and `app_rogueap.c` - the
 page, its frame in the sweep, and its own suite over the rule engine rather than a second table beside it. There is
@@ -95,7 +95,15 @@ on the screen that shows the verdict - not in a settings page, and not as an emp
 ## The page
 
 The verdict in the band above the body, the way A1's page does it and for the same reason: a verdict that scrolls
-is a verdict a person can be looking past. Body rows: the finding with its two addresses and the field that
+is a verdict a person can be looking past.
+
+How the band is drawn, because the page and this document disagreed about it for three commits: the page reserves the
+row with `hb_sheet_page_reserve(hb_sheet_say_h())` before it opens, and then draws a label in it at
+`pg.body_y - hb_sheet_say_h()` - the reserved row, measured up from where the body starts - in the warn colour, with the
+same width and padding as the Wi-Fi page's band. The sentence is also stored with `hb_sheet_say_note()`, which is how a
+probe reads what the page is saying. Until Q15 the page did the reserve and the store and drew nothing, so the row was a
+gap on the panel and the verdict existed only in the stored text; the `band-drawn` gate now reads the row the page
+reserved and the text the renderer measured inside it, and fails a page that reserved a row and drew nothing in it. Body rows: the finding with its two addresses and the field that
 differs, the KARMA line when it fires, the counts, and the coverage line - "2.4 GHz only: a twin on 5 GHz is
 invisible to this board" - on every screen, in every state, because it is true in all of them.
 
