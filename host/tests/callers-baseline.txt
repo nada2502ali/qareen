@@ -35,7 +35,6 @@ hb_crypto_keys  components/qareen/src/core/hb_crypto.c  no caller found at the g
 hb_band_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_class_mismatch  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_conf_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_detect_baseline_count  components/qareen/src/core/hb_detect.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_detect_feed  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
