@@ -4756,6 +4756,14 @@ same sentence for pushes rather than commits: the unit CI judges is a push's hea
 a device change is one push. A push may carry docs, register and manifest commits behind a device commit;
 it may not carry two device-changing commits, because the first will never be read.
 
+**Made mechanical (2026-12-28).** The rule above was a resolution to remember, and I broke it twice in two days -
+9a68a95d and 9730f51c went up in one push with their successors, and the dispatcher repaired them after the gate had
+already gone red on main. A rule that depends on remembering is the same class as a check that depends on someone
+running it. So `.githooks/pre-push` refuses a push carrying more than one device-changing commit, names the commits
+it found and says how to push them one at a time; its classification is `check_verdicts.py --push-check`, which uses
+the gate's own `needs_run()`, so the hook cannot drift from the gate. Install it once per clone:
+`git config core.hooksPath .githooks`.
+
 The repair is mechanical and now automatic (`.github/ci/dispatch_missing.py`): after the set, CI asks
 `check_verdicts --list-missing` which commits in the window have no verdict and dispatches a gates run on
 each one that has no run of its own, bounded and idempotent. That closes the hole for what has already

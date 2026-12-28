@@ -1,18 +1,29 @@
-#!/bin/bash
-# The pre-push set: one gate, and it is the one that compiles for the chip.
+#!/bin/sh
+# D155, made mechanical: one push per device-changing commit.
 #
-# Thirty-one gates were green on a tree that had not compiled for the ESP32 for three commits, because not one
-# gate in that set used the target compiler. This hook is the answer: nothing is pushed with device-build
-# unrun, and a push made with --no-verify is a push with no result rather than a push that passed.
+# A push creates one workflow run, for the commit it lands on, so every device-changing commit under that head is
+# judged by nothing - and the dispatcher that repairs it does so after the gate has already gone red on main. The
+# rule used to be a resolution to remember, which is the same class as a check that depends on someone running it.
+# This runs whether or not anyone remembers, and its refusal costs nothing while the repair costs a red run.
 #
-# Install once per clone: git config core.hooksPath .githooks
-set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-QAREEN_ROOT="$root" bash "$root/host/tests/device_build.sh"
-rc=$?
-if [ "$rc" -ne 0 ]; then
-    echo "pre-push: refused - device-build did not pass, so this tree has not been compiled for the chip."
-    echo "pre-push: fix it and push again; --no-verify skips the only gate that sees the target."
-    exit 1
-fi
-exit 0
+# The classification is check_verdicts.py's own needs_run(), through --push-check, so the hook cannot drift from the
+# gate. The dispatcher stays: a safety net is worth having precisely because it is not the first line.
+#
+# Install, once per clone:  git config core.hooksPath .githooks
+
+set -e
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    # A deletion carries no commits to judge.
+    case "$local_sha" in
+        0000000000000000000000000000000000000000) continue ;;
+    esac
+    # A new branch has no remote commit to range against; there is nothing here that can tell the commits apart.
+    case "$remote_sha" in
+        ""|0000000000000000000000000000000000000000) continue ;;
+    esac
+    if ! python3 host/tests/check_verdicts.py --push-check "$remote_sha" "$local_sha"; then
+        status=1
+    fi
+done
+exit $status

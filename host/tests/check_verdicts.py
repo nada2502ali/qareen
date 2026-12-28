@@ -56,6 +56,7 @@ Env: GITHUB_TOKEN or GH_TOKEN, GITHUB_REPOSITORY.
 """
 import json
 import os
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -164,6 +165,38 @@ def selftest():
     return 1 if bad else 0
 
 
+def push_refuses(old, new):
+    """Refuse a push that carries more than one device-changing commit (D155).
+
+    The hook is the first line and the dispatcher is the net: a push creates one run, for its head, so every device
+    commit under that head is judged by nothing until the dispatcher repairs it - which costs a red CI run on main
+    every time. The classification is needs_run(), the same function the gate uses, so the hook cannot drift from it.
+    """
+    try:
+        revs = subprocess.run(["git", "log", "--format=%H", "%s..%s" % (old, new)],
+                              capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError) as e:
+        print("pre-push: the range %s..%s could not be read (%s), so this push is not checked" % (old[:8], new[:8], e))
+        return 0
+    device = []
+    for rev in revs:
+        files = subprocess.run(["git", "show", "--name-only", "--format=", rev],
+                               capture_output=True, text=True).stdout.split()
+        if needs_run([f for f in files if f]):
+            subject = subprocess.run(["git", "log", "-1", "--format=%h %s", rev],
+                                     capture_output=True, text=True).stdout.strip()
+            device.append(subject)
+    if len(device) <= 1:
+        return 0
+    print("pre-push: this push carries %d device-changing commits, and a push creates one run - for its head." % len(device))
+    print("pre-push: the others would be judged by nothing until the dispatcher repairs them, at the cost of a red CI")
+    print("pre-push: run on main. D155: one push per device-changing commit. The commits it found:")
+    for d in device:
+        print("  " + d)
+    print("pre-push: push them one at a time, in order, each after its own set: git push <remote> <sha>:refs/heads/main")
+    return 1
+
+
 def latest_device_build(runs):
     """The newest concluded device-build check-run on a commit, and the newest one at all when none concluded.
 
@@ -222,10 +255,15 @@ def main(argv):
     commits = 20
     list_missing = False
     list_failed = False
+    push_check = None
     i = 1
     while i < len(argv):
         if argv[i] == "--commits" and i + 1 < len(argv):
             commits = int(argv[i + 1]); i += 2
+        elif argv[i] == "--push-check" and i + 2 < len(argv):
+            # D155 made mechanical: a push may carry docs, register and manifest commits behind a device commit, but
+            # not two device-changing commits, because the push creates one run and the rest are judged by nothing.
+            push_check = (argv[i + 1], argv[i + 2]); i += 3
         elif argv[i] == "--list-failed":
             # Q12: the commits whose newest device-build concluded failure. A failure IS a verdict - the gate's
             # question is whether the commit was judged - but a commit judged by a run the dispatcher made on a
@@ -240,6 +278,9 @@ def main(argv):
             repo = argv[i + 1]; i += 2
         else:
             i += 1
+
+    if push_check is not None:
+        return push_refuses(push_check[0], push_check[1])
 
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
