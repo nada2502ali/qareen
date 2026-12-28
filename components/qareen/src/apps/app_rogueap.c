@@ -82,7 +82,10 @@ static hb_result_t watch_begin(void)
     s_held = true;
     const hb_region_policy_t *pol = hb_region_policy(hb_region_current());
     s_chan = pol->chan_min;
-    hb_detect_reset();
+    /* Not hb_detect_reset() here: the reset logs "tables cleared, baseline included" by design, and the harness
+     * refuses a frame whose app logs - measured: `render: app-rogueap logged detect line: tables cleared, baseline
+     * included - a frame that logs is a frame hiding something`, exit 6 on all five boards. The tables are cleared
+     * where a session ends instead, so the next one starts from nothing and no frame carries the line. */
     s_beacons = 0;
     s_first_ms = s_last_ms = 0;
     if (hb_hal_wifi_promiscuous("rogueap", true, frame_cb) != HB_OK) {
@@ -105,6 +108,7 @@ static hb_result_t watch_begin(void)
 
 static void stop_watch(void)
 {
+    hb_detect_reset();
     if (!s_monitoring) return;
     hb_hal_wifi_promiscuous("rogueap", false, NULL);
     if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "rogueap");

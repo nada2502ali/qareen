@@ -68,3 +68,4 @@ app-terminal | one row 32 px past the body on the cardputer, reached by the driv
 31-ble-stopped | the same page after the scan is stopped, the same 32 px below the fold on the 135 px panel
 07-settings-end | the settings sheet scrolled to its foot: the build's version sentence sits 735 px below the cardputer's fold, 657 below the t-deck's and 595 below the 170 px panels' - the scene exists to show the line there, and the sheet's own region travels back to the top
 app-deauth | the watch's six rows and its coverage line on a body that holds four on the 170 px and 240 px boards: the last two are one scroll away, and the state word and its sentence sit in the band above the body, so the page's verdict is never the part that scrolled
+app-rogueap | the twin and many-name rows plus the baseline and coverage lines on a body the 240x135 board cannot hold: 96 px of travel there, and the state word and its sentence sit in the band above the body
