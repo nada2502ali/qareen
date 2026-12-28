@@ -76,6 +76,11 @@ typedef enum {
     /* R4d: one BSSID beaconing for many names - KARMA/MANA. A twin is one name on two addresses; this is the
      * opposite shape and a different attack, so it is a different rule and not a flag on R4a. */
     HB_RULE_TWIN_MANY_SSID,
+    /* A3 FAKE AP STORM: many new addresses in one window, split by the locally-administered bit. Two rules because
+     * the two shapes must not read the same to a person: a storm of randomised addresses is an attack tool, and a
+     * dense neighbourhood over the same count is a dense neighbourhood. */
+    HB_RULE_STORM,
+    HB_RULE_STORM_DENSE,
     HB_RULE_OPEN_DOWNGRADE,       // R5
     HB_RULE_COUNT
 } hb_rule_t;

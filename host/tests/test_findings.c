@@ -51,8 +51,10 @@ int main(void)
         }
     check("each rule has exactly one finding, none filtered out", all);
     /* A number here on purpose: a rule added without this line being looked at is a rule added without anyone
-     * checking that the store keeps it. Eight since R4d KARMA/MANA joined the set (2026-12-27). */
-    check("the count is the number of rules", HB_RULE_COUNT == 8);
+     * checking that the store keeps it. Ten since A3 FAKE AP STORM added its two shapes (2026-12-28): a storm of
+     * locally administered addresses and a dense neighbourhood of global ones, which are two rules because a person
+     * must not read the second as the first. */
+    check("the count is the number of rules", HB_RULE_COUNT == 10);
 
     /* 2. The ring is bounded and says so; the counts are not bounded by it. */
     hb_findings_reset();

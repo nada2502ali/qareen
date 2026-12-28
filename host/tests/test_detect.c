@@ -319,6 +319,101 @@ int main(void)
     }
     CHECK(dense == 0, "R4d: five names from five BSSIDs is a dense neighbourhood, not KARMA");
 
+    // --- R6 FAKE AP STORM: many new addresses in one window, split by the local bit ---------
+    // Six cases, and the pairs matter: local versus global is the difference between an attack tool and a dense
+    // neighbourhood, the threshold case is what keeps "20" from being a number nobody can check, and the dedupe and
+    // window cases are the two ways a count of "new" goes wrong without anything looking broken.
+    {
+        hb_frame_t sf;
+        uint8_t mac[6];
+        // 20 locally administered addresses inside 15 s.
+        hb_detect_reset();
+        size_t storm = 0;
+        for (int i = 0; i < 20; i++) {
+            memset(mac, 0x02, 6); mac[4] = (uint8_t)i; mac[5] = (uint8_t)(0x40 + i);
+            memset(&sf, 0, sizeof sf);
+            sf.type = HB_FR_BEACON; sf.sec = HB_SEC_WPA2; sf.chan = 6; sf.ts_ms = 1000u + (uint32_t)i * 100u;
+            sf.ssid_len = (uint8_t)snprintf(sf.ssid, sizeof sf.ssid, "storm-%d", i % 4);
+            memcpy(sf.bssid, mac, 6); memcpy(sf.src, mac, 6);
+            n = hb_detect_feed(&sf, out, 8);
+            for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_STORM) storm++;
+        }
+        CHECK(storm == 1, "R6: 20 new local addresses in 15 s fires once");
+
+        // The same count with global addresses is a dense neighbourhood, and must never say storm.
+        hb_detect_reset();
+        size_t dense_ok = 0, storm_bad = 0;
+        for (int i = 0; i < 20; i++) {
+            memset(mac, 0x10, 6); mac[4] = (uint8_t)i; mac[5] = (uint8_t)(0x40 + i);
+            memset(&sf, 0, sizeof sf);
+            sf.type = HB_FR_BEACON; sf.sec = HB_SEC_WPA2; sf.chan = 6; sf.ts_ms = 1000u + (uint32_t)i * 100u;
+            sf.ssid_len = (uint8_t)snprintf(sf.ssid, sizeof sf.ssid, "dense-%d", i);
+            memcpy(sf.bssid, mac, 6); memcpy(sf.src, mac, 6);
+            n = hb_detect_feed(&sf, out, 8);
+            for (size_t k = 0; k < n; k++) {
+                if (out[k].rule == HB_RULE_STORM_DENSE) dense_ok++;
+                if (out[k].rule == HB_RULE_STORM) storm_bad++;
+            }
+        }
+        CHECK(dense_ok == 1 && storm_bad == 0, "R6: 20 new global addresses is unusually dense, not a storm");
+
+        // 19 is below the count, and a threshold that fires at 19 is a threshold nobody wrote down.
+        hb_detect_reset();
+        storm = 0;
+        for (int i = 0; i < 19; i++) {
+            memset(mac, 0x02, 6); mac[4] = (uint8_t)i; mac[5] = (uint8_t)(0x40 + i);
+            memset(&sf, 0, sizeof sf);
+            sf.type = HB_FR_BEACON; sf.sec = HB_SEC_WPA2; sf.chan = 6; sf.ts_ms = 1000u + (uint32_t)i * 100u;
+            sf.ssid_len = (uint8_t)snprintf(sf.ssid, sizeof sf.ssid, "few-%d", i);
+            memcpy(sf.bssid, mac, 6); memcpy(sf.src, mac, 6);
+            n = hb_detect_feed(&sf, out, 8);
+            for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_STORM) storm++;
+        }
+        CHECK(storm == 0, "R6: 19 new addresses does not fire");
+
+        // One address beaconing thirty times is one address, not thirty.
+        hb_detect_reset();
+        storm = 0;
+        for (int i = 0; i < 30; i++) {
+            memset(mac, 0x02, 6); mac[5] = 0x40;
+            memset(&sf, 0, sizeof sf);
+            sf.type = HB_FR_BEACON; sf.sec = HB_SEC_WPA2; sf.chan = 6; sf.ts_ms = 1000u + (uint32_t)i * 100u;
+            sf.ssid_len = (uint8_t)snprintf(sf.ssid, sizeof sf.ssid, "one");
+            memcpy(sf.bssid, mac, 6); memcpy(sf.src, mac, 6);
+            n = hb_detect_feed(&sf, out, 8);
+            for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_STORM) storm++;
+        }
+        CHECK(storm == 0, "R6: one address beaconing thirty times does not fire");
+
+        // The same 20 addresses spread over 40 s are not a storm inside a 15 s window.
+        hb_detect_reset();
+        storm = 0;
+        for (int i = 0; i < 20; i++) {
+            memset(mac, 0x02, 6); mac[4] = (uint8_t)i; mac[5] = (uint8_t)(0x40 + i);
+            memset(&sf, 0, sizeof sf);
+            sf.type = HB_FR_BEACON; sf.sec = HB_SEC_WPA2; sf.chan = 6; sf.ts_ms = 1000u + (uint32_t)i * 2000u;
+            sf.ssid_len = (uint8_t)snprintf(sf.ssid, sizeof sf.ssid, "slow-%d", i);
+            memcpy(sf.bssid, mac, 6); memcpy(sf.src, mac, 6);
+            n = hb_detect_feed(&sf, out, 8);
+            for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_STORM) storm++;
+        }
+        CHECK(storm == 0, "R6: 20 new addresses over 40 s does not fire");
+
+        // A storm fires once, not once per beacon after it.
+        hb_detect_reset();
+        storm = 0;
+        for (int i = 0; i < 40; i++) {
+            memset(mac, 0x02, 6); mac[4] = (uint8_t)(i % 20); mac[5] = (uint8_t)(0x40 + (i % 20));
+            memset(&sf, 0, sizeof sf);
+            sf.type = HB_FR_BEACON; sf.sec = HB_SEC_WPA2; sf.chan = 6; sf.ts_ms = 1000u + (uint32_t)i * 100u;
+            sf.ssid_len = (uint8_t)snprintf(sf.ssid, sizeof sf.ssid, "loop-%d", i % 20);
+            memcpy(sf.bssid, mac, 6); memcpy(sf.src, mac, 6);
+            n = hb_detect_feed(&sf, out, 8);
+            for (size_t k = 0; k < n; k++) if (out[k].rule == HB_RULE_STORM) storm++;
+        }
+        CHECK(storm == 1, "R6: a storm fires once while it lasts");
+    }
+
     // Negative controls: the four exclusions.
     hb_detect_reset();
     beacon_at("home", HB_SEC_WPA2, 0, 0, 1, 6, 1000u, out, &n);

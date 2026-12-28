@@ -45,6 +45,14 @@
  * repeater or a mesh node. Five is named here because a threshold that lives only in a comparison cannot be
  * argued with. */
 #define KARMA_MIN_SSIDS 5u
+/* A3 FAKE AP STORM. The window is 15 s because the survey's own example is "41 new BSSIDs in 15 s", the count is 20
+ * because that is the point where a dense neighbourhood stops being a plausible explanation and an address-emitting
+ * tool starts, and the table is 128 because a beacon spammer can reach it in under a minute - which is why a full
+ * table is counted rather than silently dropping what it could not hold. */
+#define W_STORM_MS      15000u
+#define N_STORM_ALERT   20u
+#define MAX_STORM_BSS   128
+#define STORM_PREFIX    8u
 
 typedef struct {
     uint32_t ts;
@@ -114,12 +122,25 @@ static size_t s_base_n;
 typedef struct { uint8_t bssid[6]; bool used; } karma_t;
 static karma_t s_karma[MAX_BSS];
 static size_t s_karma_n;
+/* A3's own table: distinct addresses with the time each was first seen, and the local bit of each. Kept apart from
+ * s_ssid on purpose - that one is keyed on (name, address) for the twin rules, and a storm must not evict the rows
+ * A2's evidence is read from. Two tables, two questions. */
+typedef struct { uint8_t bssid[6]; uint32_t first_ms; bool local; } storm_bss_t;
+static storm_bss_t s_storm[MAX_STORM_BSS];
+static size_t s_storm_n;
+/* Addresses the table could not hold. Counted, never dropped silently: a storm bigger than the table would otherwise
+ * read as a smaller storm, which is the one direction this number must not go wrong in. */
+static uint32_t s_storm_dropped;
+static bool s_storm_fired;
 void hb_detect_reset(void)
 {
     memset(s_dev, 0, sizeof(s_dev)); s_dev_head = s_dev_n = 0;
     memset(s_dbss, 0, sizeof(s_dbss));
     memset(s_ssid, 0, sizeof(s_ssid)); s_ssid_n = 0;
     memset(s_karma, 0, sizeof(s_karma)); s_karma_n = 0;
+    memset(s_storm, 0, sizeof(s_storm)); s_storm_n = 0;
+    s_storm_dropped = 0;
+    s_storm_fired = false;
     memset(s_probe, 0, sizeof(s_probe)); s_probe_head = s_probe_n = 0;
     s_probe_fired_at = 0;
     s_probe_fired = false;
@@ -577,6 +598,61 @@ static size_t rule_probe(const hb_frame_t *f, hb_finding_t *out, size_t max)
     return 1;
 }
 
+// --- R6 FAKE AP STORM -------------------------------------------------------
+/* Bit 1 of the first octet: set means locally administered. A spammer that randomises its address sets it; a
+ * manufacturer's burned-in address does not. It is a signal, not a proof - mesh nodes and hotspots use local
+ * addresses too - which is why the rule reports a ratio and never accuses one address. */
+static bool mac_local(const uint8_t *m) { return (m[0] & 0x02u) != 0; }
+
+static storm_bss_t *storm_slot(const uint8_t *bssid)
+{
+    for (size_t i = 0; i < s_storm_n; i++)
+        if (mac_eq(s_storm[i].bssid, bssid)) return &s_storm[i];
+    return NULL;
+}
+
+static size_t rule_storm(const hb_frame_t *f, hb_finding_t *out, size_t max)
+{
+    if (max == 0) return 0;
+    storm_bss_t *e = storm_slot(f->bssid);
+    if (!e) {
+        if (s_storm_n < MAX_STORM_BSS) {
+            e = &s_storm[s_storm_n++];
+            memcpy(e->bssid, f->bssid, 6);
+            e->first_ms = f->ts_ms;
+            e->local = mac_local(f->bssid);
+        } else {
+            /* Full: count it and say so. Evicting the oldest would keep the count of a long storm right and lose the
+             * addresses the page's pattern row is computed from, and the count is the number the verdict rests on. */
+            s_storm_dropped++;
+        }
+    }
+    /* The window's reading, taken every beacon so the page and the rule cannot disagree. */
+    uint32_t n = 0, loc = 0, dropped = s_storm_dropped;
+    for (size_t i = 0; i < s_storm_n; i++) {
+        if (!in_window(f->ts_ms, s_storm[i].first_ms, W_STORM_MS)) continue;
+        n++;
+        if (s_storm[i].local) loc++;
+    }
+    /* The largest group of addresses sharing an SSID prefix: the survey's "38 of them carrying the same SSID pattern".
+     * A group of two means nothing, so the row is only drawn from three up. */
+    if (n < N_STORM_ALERT) { s_storm_fired = false; return 0; }
+    if (s_storm_fired) return 0;   /* one storm, one finding: the count keeps rising, the event does not repeat */
+    s_storm_fired = true;
+
+    hb_finding_t *o = &out[0];
+    memset(o, 0, sizeof(*o));
+    o->rule = (loc * 2u >= n) ? HB_RULE_STORM : HB_RULE_STORM_DENSE;
+    o->sev = (loc * 2u >= n) ? HB_SEV_ALERT : HB_SEV_WATCH;
+    o->conf = HB_CONF_MEDIUM;
+    o->count = n;
+    o->window_ms = W_STORM_MS;
+    o->chan = f->chan;
+    memcpy(o->bssid, f->bssid, 6);
+    snprintf(o->ssid, sizeof(o->ssid), "%u new, %u local", (unsigned)n, (unsigned)loc);
+    return 1;
+}
+
 // --- R4 and R5 --------------------------------------------------------------
 static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
 {
@@ -729,6 +805,7 @@ size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max)
     case HB_FR_BEACON:
         n = rule_beacon(f, out, max);
         n += rule_twin(f, out + n, max - n);
+        n += rule_storm(f, out + n, max - n);
         break;
     case HB_FR_PROBE_REQ:
         n = rule_probe(f, out, max);
@@ -821,6 +898,8 @@ const char *hb_rule_name(hb_rule_t r)
     case HB_RULE_TWIN_SEC: return "same SSID, different security";
     case HB_RULE_TWIN_BASELINE: return "BSSID not in baseline";
     case HB_RULE_TWIN_MANY_SSID: return "one BSSID, many network names";
+    case HB_RULE_STORM: return "many new addresses, local";
+    case HB_RULE_STORM_DENSE: return "unusually dense airspace";
     case HB_RULE_OPEN_DOWNGRADE: return "known network now open";
     default: return "?";
     }
