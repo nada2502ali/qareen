@@ -232,6 +232,7 @@ GATES := \
   doc-paths="QAREEN_ROOT=../.. python3 ../tests/check_doc_paths.py" \
   build-flags="QAREEN_ROOT=../.. python3 ../tests/check_build_flags.py" \
   gate-log="QAREEN_ROOT=../.. python3 ../tests/check_gate_log.py" \
+  gate-count="QAREEN_ROOT=../.. python3 ../tests/check_gate_count.py" \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
   hidden-content="rm -rf /tmp/hb-hc && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-hc >/dev/null 2>&1 && QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
