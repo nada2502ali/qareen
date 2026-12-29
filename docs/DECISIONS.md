@@ -4804,3 +4804,18 @@ left and whether the client took the whole file. A client that goes away mid-fil
 claiming the capture left when half of it did. The listings - `/`, `/status`, `/files` - are not covered by this: they
 enumerate rather than hand over a capture, and if they are to be recorded they get their own row rather than widening
 this one.
+
+## 2026-12-29: the listings are split by what they disclose, not by symmetry
+
+The file server's three listings were unrecorded together. They are not one thing. `GET /files` returns the inventory of
+captures - every name on the card - and knowing what exists is the step before taking it, so it goes through the gate as
+`HB_EFFECT_CARD_LIST`, its own class beside `CARD_READ`, with the management token as its authority.
+
+`GET /` and `GET /status` do not go through the gate, and the reason is written down rather than left to symmetry: `/` is
+a fixed page naming the endpoints and the header a client sends, and `/status` is device state - board, versions, uptime,
+heap low, the register's claim counts, the transfer flag. Neither carries a capture name or a count of captures anywhere in
+its body. Gating them would put a record in the chain for reading a page that discloses nothing about the card, and a
+record that cannot say what it protected is the same defect as a record that says the wrong act happened.
+
+What would change that: if either body ever grows a capture name or a count of them, it belongs in `CARD_LIST` the day it
+does, and this paragraph is the reason a reviewer should ask.

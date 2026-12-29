@@ -73,5 +73,12 @@ typedef enum hb_effect_e {
      * row existed, the page recorded every upload and no download: a token holder could take every capture on the
      * card and the chain said nothing. */
     HB_EFFECT_CARD_READ,
+    /* Q889: the inventory of captures - every name on the card. Its own class, because knowing what exists is the
+     * step before taking it: a listing that leaves no record lets a token holder learn what the device holds without
+     * the chain saying the inventory was read. Its authority is the management token, like the read it precedes.
+     * The other two listings are not in this class and the row says why: / is a fixed page of endpoint names and
+     * /status is device state - board, versions, uptime, heap, claim counts - with no capture name and no count of
+     * them anywhere in its body. */
+    HB_EFFECT_CARD_LIST,
     HB_EFFECT__COUNT
 } hb_effect_t;

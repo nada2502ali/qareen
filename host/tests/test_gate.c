@@ -96,6 +96,7 @@ static void test_q417_zero_target(void)
             { HB_EFFECT_WIFI_JOIN,    false },  // an SSID or a BSSID: a CIDR cannot describe one
             { HB_EFFECT_WIFI_AP,      false },  // the network this device runs, named by its own settings
             { HB_EFFECT_CARD_READ,    false },  // a capture leaving this device's card; the management token guards it
+            { HB_EFFECT_CARD_LIST,    false },  // the inventory of this device's card; the same token guards it
         };
         const unsigned n = (unsigned)(sizeof rows / sizeof rows[0]);
         checks++;

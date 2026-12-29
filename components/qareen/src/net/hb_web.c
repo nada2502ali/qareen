@@ -167,6 +167,12 @@ static esp_err_t files_get(httpd_req_t *r)
 {
     if (!token_ok(r)) return deny_token(r, "token required");
     if (!hb_netmgr_xfer_enabled()) return deny_perm(r, "file transfer is off on this device");
+    /* Q889: the inventory goes through the gate as its own effect. Knowing what exists is the step before taking it,
+     * and until this line a token holder could read every capture name on the card with nothing in the chain. */
+    {
+        const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_CARD_LIST, HB_AUTH_MANAGEMENT_TOKEN);
+        if (g != HB_GATE_ALLOW) return deny_perm(r, hb_gate_decision_name(g));
+    }
     char dir[192];
     capture_path(dir, sizeof dir, "");
     httpd_resp_set_type(r, "application/json");

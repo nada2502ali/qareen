@@ -27,6 +27,9 @@ the code again rather than describing the intent.
 | `hb_hal_nfc_poll` | would drive the reader field and read a UID | `HB_EFFECT_RADIO_TX` | `hb_effect_run` when it is built | the UID it read: `uid=04A2...` | not yet: the call is a stub that returns `HB_ERR` |
 | `hb_hal_subghz_*` | nothing: no transmit is compiled in | - | - | - | - |
 | `hb_web` GET /get | a capture leaves the card, over the management AP | `HB_EFFECT_CARD_READ` | `hb_gate_check` at hb_web.c, before a byte is read | the outcome record names the file, the bytes sent and whether the client took the whole file (`web:capture`) | yes, `proved` when the gate allows and the record lands; a client that stops mid-file records `proved=false` |
+| `hb_web` GET /files | the inventory of captures on the card: every name the device holds | `HB_EFFECT_CARD_LIST` | `hb_gate_check` at hb_web.c, before the directory is opened | the gate's decision record, naming the management token as the authority | yes, `proved` when the gate allows and the record lands |
+| `hb_web` GET / | a fixed page naming the endpoints and the header a client sends | - | - | - | no: no capture name and no count of them is in the body, so there is nothing to authorise and nothing to record |
+| `hb_web` GET /status | device state: board, versions, uptime, heap low, the register's claim counts, the transfer flag | - | - | - | no: no capture name and no count of captures is in the body - the counts are the register's claims, not the card's contents |
 | `hb_web` POST /put | a file arrives into the inbox | `HB_EFFECT_CARD_WRITE` | `hb_gate_check` at hb_web.c:257 | the digest of what was written and that it was renamed into place (`web:inbox`) | yes |
 | `app_files` | reads the tree; no write path exists | `HB_EFFECT_CARD_WRITE` / `HB_EFFECT_ERASE` when one does | - | the file read back and hashed | - |
 | `app_terminal` | reads module and radio state | - | - | - | - |

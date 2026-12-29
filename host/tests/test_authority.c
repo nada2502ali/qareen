@@ -70,13 +70,20 @@ int main(void)
         int mgmt_only = 0;
         for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++)
             if (hb_gate_effect_authorities((hb_effect_t)e) == HB_AUTH_MANAGEMENT_TOKEN) mgmt_only++;
-        check("exactly one effect declares management_token alone, and it is the card read", mgmt_only == 1);
+        check("exactly two effects declare management_token alone: the card read and the card listing",
+              mgmt_only == 2);
         check("the management token alone is accepted where it is declared",
               eval(HB_EFFECT_CARD_READ, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_ALLOW);
+        check("the management token alone is accepted on the card listing too",
+              eval(HB_EFFECT_CARD_LIST, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_ALLOW);
         check("a scope token is refused on the card read, whose set is the management token",
               eval(HB_EFFECT_CARD_READ, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
+        check("a scope token is refused on the card listing, whose set is the management token",
+              eval(HB_EFFECT_CARD_LIST, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
         check("no authority offered to the card read is refused as an authority",
               eval(HB_EFFECT_CARD_READ, HB_AUTH_NONE) == HB_GATE_REFUSED_AUTHORITY);
+        check("no authority offered to the card listing is refused as an authority",
+              eval(HB_EFFECT_CARD_LIST, HB_AUTH_NONE) == HB_GATE_REFUSED_AUTHORITY);
     }
 
     /* 3. No authority at all refuses wherever one is declared, and never falls through to the scope. */
