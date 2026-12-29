@@ -302,7 +302,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static const hb_app_t APP = {
     .id = "rogueap", .name = "Rogue AP", .summary = "A second access point wearing a known name",
-    .cat = HB_CAT_DEFENSIVE, .perms = 0, .icon = "shield",
+    .cat = HB_CAT_DEFENCE, .perms = 0, .icon = "shield",
     .start = start_watch, .stop = stop_watch, .view = view,
 };
 

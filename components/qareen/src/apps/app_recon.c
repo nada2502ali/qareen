@@ -194,7 +194,7 @@ static void stop(void)
 
 static const hb_app_t APP = {
     .id = "recon", .name = "Asset Recon", .summary = "Checks a target against the confirmed scope",
-    .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_NET_READ,
+    .cat = HB_CAT_DEFENCE, .perms = HB_PERM_NET_READ,
     .needs_scope = true, .needs_confirm = true, .icon = "mission",
     .view = view, .stop = stop,
 };

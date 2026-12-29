@@ -223,7 +223,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static const hb_app_t APP = {
     .id = "deauth", .name = "Deauth watch", .summary = "Deauthentication floods, heard and counted",
-    .cat = HB_CAT_DEFENSIVE, .perms = 0, .icon = "shield",
+    .cat = HB_CAT_DEFENCE, .perms = 0, .icon = "shield",
     .start = start_watch, .stop = stop_watch, .view = view,
 };
 

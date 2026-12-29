@@ -128,10 +128,14 @@ hb_result_t hb_app_launch(const char *id)
      *           returned anything but HB_OK, because the operator is still standing there and nothing started;
      *   spend - a launch that started (below), hb_app_stop(), and hb_app_disarm_all(), which is the session ending. */
 
-    // An offensive action is only reachable with a recorded authorisation. The
-    // scope, the app and the confirmation go into the evidence trail before the
-    // app starts, so there is no launch without a record behind it.
-    if (s->app->cat == HB_CAT_OFFENSIVE) {
+    // An action that names a target or needs arming is only reachable with a recorded authorisation. The scope, the
+    // app and the confirmation go into the evidence trail before the app starts, so there is no such launch without a
+    // record behind it. This asked for the app's category until 2026-12-29, when OFFENSIVE stopped being a category: the
+    // question the record answers is whether the app acts on something, and the app already declares that in two flags.
+    // The one app that changes is Missions, which requires neither and is the page that installs the token - its own act
+    // is recorded by the gate as the effect it is, and a launch record for the page that issues authorisations was a
+    // record of nothing acted on.
+    if (s->app->needs_scope || s->app->needs_confirm) {
         const hb_scope_t *sc = hb_scope_current();
         /* Q204: at the declared maxima the payload is 192 characters plus a NUL, and this
          * buffer was 192 bytes, so the size check below refused a launch that was valid. */
@@ -288,10 +292,9 @@ void hb_app_note_crash(const char *id)
 const char *hb_cat_name(hb_app_cat_t c)
 {
     switch (c) {
-    case HB_CAT_OFFENSIVE: return "OFFENSIVE";
-    case HB_CAT_DEFENSIVE: return "DEFENSIVE";
-    case HB_CAT_LAB:       return "LAB";
-    case HB_CAT_HARDENING: return "HARDENING";
-    default:               return "SYSTEM";
+    case HB_CAT_RADIO:   return "RADIO";
+    case HB_CAT_TOOLS:   return "TOOLS";
+    case HB_CAT_DEFENCE: return "DEFENCE";
+    default:             return "SYSTEM";
     }
 }

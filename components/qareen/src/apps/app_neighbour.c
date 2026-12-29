@@ -272,7 +272,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static const hb_app_t APP = {
     .id = "neighbour", .name = "Neighbourhood", .summary = "What is around, and what is badly configured",
-    .cat = HB_CAT_DEFENSIVE, .perms = 0, .icon = "wifi",
+    .cat = HB_CAT_DEFENCE, .perms = 0, .icon = "wifi",
     .start = start_watch, .stop = stop_watch, .view = view,
 };
 

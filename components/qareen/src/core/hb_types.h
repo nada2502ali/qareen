@@ -219,7 +219,12 @@ typedef enum { HB_LOG_DEBUG = 0, HB_LOG_INFO, HB_LOG_WARN, HB_LOG_ERROR } hb_log
 
 typedef enum { HB_APP_STOPPED = 0, HB_APP_RUNNING, HB_APP_BACKGROUND, HB_APP_FAILED } hb_app_state_t;
 
-typedef enum { HB_CAT_SYSTEM = 0, HB_CAT_OFFENSIVE, HB_CAT_DEFENSIVE, HB_CAT_LAB, HB_CAT_HARDENING } hb_app_cat_t;
+/* The launcher's groups, in the order its pages run (docs/DESIGN/launcher-groups.md). Four values, in plain English,
+ * because the device's rule is plain English: RADIO is what uses a radio, TOOLS is the on-board parts that are not
+ * radios, DEFENCE is what watches, SYSTEM is the device's own pages. There is no OFFENSIVE: on 21 Dec the offence was
+ * ordered out of this firmware, and the two apps that carried that label - the scope token's own page and a target
+ * checked against it - call no radio and no network, so the label was the lie rather than the apps. */
+typedef enum { HB_CAT_RADIO = 0, HB_CAT_TOOLS, HB_CAT_DEFENCE, HB_CAT_SYSTEM } hb_app_cat_t;
 
 // Permission bits. Declared by every application manifest, granted by the operator.
 #define HB_PERM_STORAGE_R  (1u << 0)

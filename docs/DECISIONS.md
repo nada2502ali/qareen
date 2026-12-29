@@ -4772,3 +4772,17 @@ dispatcher said there was nothing to dispatch - so the flag is gone and there is
 check that fails. That closes the hole for what has already
 landed. It does not make the rule unnecessary: a dispatched run costs a full set and a round trip, and the
 rule costs one push.
+
+## 2026-12-29: a launch needs authorising because it acts, not because of its category
+
+The launch path wrote an authorisation record before starting an app whose category was OFFENSIVE. That category is
+gone - the two apps that carried it call no radio and no network, one installs the scope token and the other checks a
+target against it - so the record now keys on the app's own flags: `needs_scope` or `needs_confirm`.
+
+What changes in the record: **Missions writes no launch row.** It requires neither flag, because it is the page that
+installs the token and cannot require what it issues. Its own act - the token install - is still recorded, by the gate,
+as the effect it is. Everything that names a target or needs arming still writes its row before it starts, and that is
+now the rule the code states rather than a category it inferred.
+
+Why here rather than in the commit message: this changes what a case file contains, and a reader of the record needs to
+know why one launch is missing from it. A commit message is read once.

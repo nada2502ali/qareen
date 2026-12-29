@@ -92,13 +92,13 @@ int main(void)
     check("a case opens on the card", hb_evidence_case_begin("CASE-0001", "auth record") == HB_OK);
 
     const hb_app_t offensive = {
-        .id = "test-off", .name = "off", .summary = "", .cat = HB_CAT_OFFENSIVE, .perms = 0,
-        .needs_scope = false, .needs_confirm = false, .icon = "",
+        .id = "test-off", .name = "off", .summary = "", .cat = HB_CAT_DEFENCE, .perms = 0,
+        .needs_scope = true, .needs_confirm = false, .icon = "",
         .start = start_ok, .stop = stop_nothing, .tick = NULL, .view = view_nothing,
     };
     const hb_app_t second = {
-        .id = "test-off2", .name = "off2", .summary = "", .cat = HB_CAT_OFFENSIVE, .perms = 0,
-        .needs_scope = false, .needs_confirm = false, .icon = "",
+        .id = "test-off2", .name = "off2", .summary = "", .cat = HB_CAT_DEFENCE, .perms = 0,
+        .needs_scope = true, .needs_confirm = false, .icon = "",
         .start = start_blocked, .stop = stop_nothing, .tick = NULL, .view = view_nothing,
     };
     hb_log_init();

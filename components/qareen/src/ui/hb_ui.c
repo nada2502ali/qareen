@@ -1958,6 +1958,18 @@ void hb_ui_rebuild_home(void)
     hb_screen_home_build(s_home);
 }
 
+/* Q884: the launcher's pages are the app groups, and a frame of page 3 has to be page 3. The harness builds the
+ * home page once at init, before a scene's knobs are in the environment, so a scene that named a page drew page one
+ * under its own name. This is the same pair the event tick runs when the launcher has to be rebuilt - clean the box
+ * and build it again - exposed so the harness can ask for it after the knob rather than before. It decides
+ * nothing: the page comes from the same build that draws the launcher for a person. */
+void hb_ui_home_rebuild(void)
+{
+    if (!s_home) return;
+    lv_obj_clean(s_home);
+    hb_screen_home_build(s_home);
+}
+
 void hb_ui_init(void)
 {
     hb_theme_init();

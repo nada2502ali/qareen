@@ -4,6 +4,8 @@
 #include "hb_boottrust.h"
 
 void hb_ui_init(void);
+/* Q884: rebuild the launcher's current page, for a frame that names one. */
+void hb_ui_home_rebuild(void);
 void hb_ui_rebuild_home(void);   /* Q574: rebuild the launcher after a page turn */
 void hb_ui_boot(void);
 void hb_ui_show_home(void);

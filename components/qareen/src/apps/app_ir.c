@@ -61,7 +61,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static const hb_app_t APP = {
     .id = "ir", .name = "IR", .summary = "Infrared front end; transmit not implemented",
-    .cat = HB_CAT_LAB, .perms = HB_PERM_HW_IR, .icon = "ir", .view = view,
+    .cat = HB_CAT_RADIO, .perms = HB_PERM_HW_IR, .icon = "ir", .view = view,
 };
 
 void hb_app_ir_register(void) { hb_app_register(&APP); }

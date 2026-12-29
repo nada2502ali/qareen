@@ -520,7 +520,7 @@ static void stop(void)
 
 static const hb_app_t APP = {
     .id = "subghz", .name = "Sub-GHz", .summary = "CC1101 detected; no receive path in this build",
-    .cat = HB_CAT_LAB, .perms = HB_PERM_HW_RF, .icon = "rf", .view = view, .stop = stop,
+    .cat = HB_CAT_RADIO, .perms = HB_PERM_HW_RF, .icon = "rf", .view = view, .stop = stop,
 };
 
 void hb_app_subghz_register(void) { hb_app_register(&APP); }

@@ -98,7 +98,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static const hb_app_t APP = {
     .id = "sensors", .name = "Sensors", .summary = "I2C sensor inventory and readings",
-    .cat = HB_CAT_LAB, .perms = 0, .icon = "sensors", .view = view,
+    .cat = HB_CAT_TOOLS, .perms = 0, .icon = "sensors", .view = view,
 };
 
 void hb_app_sensors_register(void) { hb_app_register(&APP); }

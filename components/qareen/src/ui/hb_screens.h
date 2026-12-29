@@ -11,6 +11,8 @@ uint16_t hb_screen_home_page(void);
 uint16_t hb_screen_home_tiles(void);
 uint16_t hb_screen_home_total(void);
 uint16_t hb_screen_home_per_page(void);
+/* Q884: the group the current launcher page shows. */
+uint8_t hb_screen_home_page_cat(void);
 const char *hb_screen_home_more_key(void);
 bool hb_screen_home_card_box(int i, int kind, int *x1, int *y1, int *x2, int *y2);
 int hb_screen_home_card_count(void);

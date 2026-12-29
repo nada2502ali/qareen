@@ -760,6 +760,9 @@ static const char *const *expect_home(void)
     for (size_t i = 0; i < hb_app_count() && cards < want && n + 2 < sizeof s_home_expect / sizeof s_home_expect[0]; i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a || !hb_caps_app_available(a->id)) continue;
+        /* Q884: the page holds one group, so the expectation is that group's cards - the first `want` apps in
+         * registry order were the old flat page, and this asked a grouped page for cards it does not draw. */
+        if ((unsigned)a->cat % 4u != (unsigned)hb_screen_home_page_cat()) continue;
         s_home_expect[n++] = a->name;
         if (a->summary) s_home_expect[n++] = a->summary;
         cards++;
@@ -2239,6 +2242,17 @@ static const scene_t SCENES[] = {
      * duplicate of the ready frame. */
     { "00-intro-fail",    NULL,        0, 5, NULL, 0, "2" },
     { "01-launcher",      NULL,        0, 0, NULL },
+    /* Q884: the launcher's pages are the app groups now (docs/DESIGN/launcher-groups.md), and until this the sweep had
+     * only ever photographed page one - six of the seven pages a person actually uses had never been drawn on any
+     * board. The harness names the page and the device has no such variable: it starts on page 0 and the turn is the
+     * only thing that moves it. Seven scenes, one per page a full board can reach; a board with fewer groups draws the
+     * pages it has and the rest of these frames are its own last page. */
+    { "01-launcher-p2",   NULL,        0, 0, NULL, 0, NULL, "HB_HOME_PAGE=1" },
+    { "01-launcher-p3",   NULL,        0, 0, NULL, 0, NULL, "HB_HOME_PAGE=2" },
+    { "01-launcher-p4",   NULL,        0, 0, NULL, 0, NULL, "HB_HOME_PAGE=3" },
+    { "01-launcher-p5",   NULL,        0, 0, NULL, 0, NULL, "HB_HOME_PAGE=4" },
+    { "01-launcher-p6",   NULL,        0, 0, NULL, 0, NULL, "HB_HOME_PAGE=5" },
+    { "01-launcher-p7",   NULL,        0, 0, NULL, 0, NULL, "HB_HOME_PAGE=6" },
     /* Q455: a page after the boot on a device whose storage never mounted. The band above can be forced to FAIL,
      * but the claim being tested is about the session that follows it: nothing after the boot may draw storage that
      * is not there. HB_NO_STORAGE is the harness's knob for that state and it stays on for the whole scene, so what
@@ -5209,6 +5223,11 @@ int main(int argc, char **argv)
                                 lv_obj_has_flag(a, LV_OBJ_FLAG_SCROLLABLE) ? "yes" : "no");
                     }
                 }
+            } else {
+                /* Q884: a launcher scene. The home page was built once at init, before this scene's knobs were in
+                 * the environment, so a scene that names a page drew page one under its own name. Rebuild it here,
+                 * after the knob and after hb_sys_reread, so the frame is the page the scene names. */
+                hb_ui_home_rebuild();
             }
             dump(SCENES[i].name);
             fflush(NULL);

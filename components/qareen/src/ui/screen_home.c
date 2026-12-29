@@ -81,6 +81,8 @@ static uint16_t s_pages = 1;
 static uint16_t s_tiles;      /* cards this build drew, the count the checker compares */
 static uint16_t s_total;      /* every app the menu has, across every page */
 static uint16_t s_per_page;   /* apps a page holds */
+static uint8_t  s_page_cat;   /* which group this page is (hb_app_cat_t), and which of that group's pages */
+static uint16_t s_page_in_cat, s_pages_in_cat, s_page_apps;
 static char s_more_key[8];
 static lv_obj_t *s_first_tile;
 
@@ -373,9 +375,44 @@ void hb_screen_home_build(lv_obj_t *parent)
 
     const uint16_t per_page = (uint16_t)(cols * rows);
     s_per_page = per_page;
-    s_pages = avail ? (uint16_t)((avail + per_page - 1) / per_page) : 1;
-    if (s_page >= s_pages) s_page = 0;
-    const uint16_t first = (uint16_t)(s_page * per_page);
+    /* The pages are the groups, in the order the groups run, and a group is never split across two of them:
+     * docs/DESIGN/launcher-groups.md. A flat list of twenty in pages of four was five pages with no name on any of
+     * them; a group with five apps is two pages and the head says which group and which half. The counts are of the
+     * apps this board admits, so a group whose apps are all unavailable is not a page at all. */
+    {
+        uint16_t pages_of_cat[4] = { 0, 0, 0, 0 }, apps_of_cat[4] = { 0, 0, 0, 0 };
+        for (size_t i = 0; i < hb_app_count(); i++) {
+            const hb_app_t *a = hb_app_at(i);
+            if (!a || !hb_caps_app_available(a->id)) continue;
+            const unsigned c = (unsigned)a->cat % 4u;
+            apps_of_cat[c]++;
+        }
+        uint16_t total_pages = 0;
+        for (unsigned c = 0; c < 4; c++) {
+            pages_of_cat[c] = apps_of_cat[c] ? (uint16_t)((apps_of_cat[c] + per_page - 1) / per_page) : 0;
+            total_pages = (uint16_t)(total_pages + pages_of_cat[c]);
+        }
+        s_pages = total_pages ? total_pages : 1;
+        if (s_page >= s_pages) s_page = 0;
+        /* Which group this page is, and which of that group's pages: the only two facts the head needs. */
+        s_page_cat = 0;
+        s_page_in_cat = 0;
+        s_pages_in_cat = 1;
+        uint16_t at = 0;
+        for (unsigned c = 0; c < 4; c++) {
+            if (!pages_of_cat[c]) continue;
+            if (s_page < at + pages_of_cat[c]) {
+                s_page_cat = (uint8_t)c;
+                s_page_in_cat = (uint16_t)(s_page - at);
+                s_pages_in_cat = pages_of_cat[c];
+                s_page_apps = apps_of_cat[c];
+                break;
+            }
+            at = (uint16_t)(at + pages_of_cat[c]);
+        }
+    }
+    /* The first app of this page inside its own group, counted over the apps this board admits. */
+    const uint16_t first = (uint16_t)(s_page_in_cat * per_page);
 
     /* UI-COPY-01: the page count was drawn three times on this screen - "1/5" here, "APPS 1-3" on the section line
      * and "PAGE 1 OF 5 - 13 APPS" on the count line - and three counts of one thing is three chances to read a
@@ -411,6 +448,7 @@ void hb_screen_home_build(lv_obj_t *parent)
     for (size_t i = 0; i < hb_app_count() && drawn < per_page; i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a || !hb_caps_app_available(a->id)) continue;
+        if ((unsigned)a->cat % 4u != (unsigned)s_page_cat) continue;
         if (idx++ < first) continue;
 
         const char *line = a->summary ? a->summary : "";
@@ -494,12 +532,17 @@ void hb_screen_home_build(lv_obj_t *parent)
         /* 64 bytes, not 40: the device build carries -Werror=format-truncation, and a line that can
          * hold "PAGE 99 OF 99 - 999 APPS - END OF GRID" does not fit forty. */
         char line[64];
+        /* The group's name and the page inside it, because "PAGE 3 OF 7" says where the ring is and nothing about
+         * what is on the page. The end of the ring is still named on the page that is the end of it. */
         if (s_page + 1 == s_pages && s_pages > 1)
-            snprintf(line, sizeof line, "PAGE %u OF %u - END OF GRID",
-                     (unsigned)(s_page + 1), (unsigned)s_pages);
+            snprintf(line, sizeof line, "%s - PAGE %u OF %u - END OF GRID",
+                     hb_cat_name((hb_app_cat_t)s_page_cat), (unsigned)(s_page_in_cat + 1), (unsigned)s_pages_in_cat);
+        else if (s_pages_in_cat > 1)
+            snprintf(line, sizeof line, "%s - PAGE %u OF %u",
+                     hb_cat_name((hb_app_cat_t)s_page_cat), (unsigned)(s_page_in_cat + 1), (unsigned)s_pages_in_cat);
         else
-            snprintf(line, sizeof line, "PAGE %u OF %u",
-                     (unsigned)(s_page + 1), (unsigned)s_pages);
+            snprintf(line, sizeof line, "%s - %u APPS",
+                     hb_cat_name((hb_app_cat_t)s_page_cat), (unsigned)s_page_apps);
         lv_obj_t *l = hb_label(parent, line, HB_C_TXT2, sf);
         lv_obj_set_pos(l, LC_MARGIN, count_y);
     }
@@ -557,6 +600,9 @@ uint16_t hb_screen_home_page(void) { return s_page; }
 uint16_t hb_screen_home_tiles(void) { return s_tiles; }
 uint16_t hb_screen_home_total(void) { return s_total; }
 uint16_t hb_screen_home_per_page(void) { return s_per_page; }
+/* Q884: which group the current page is. The frame harness asks for the cards this page holds, and the page holds a
+ * group, so the expectation has to be built from the same group the launcher drew. */
+uint8_t hb_screen_home_page_cat(void) { return s_page_cat; }
 const char *hb_screen_home_more_key(void) { return s_more_key; }
 
 /* The launcher's cards as drawn: for card i, the box of its card, its glyph, its name and its line, in screen

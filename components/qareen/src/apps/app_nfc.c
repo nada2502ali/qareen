@@ -240,7 +240,7 @@ static void stop(void)
 
 static const hb_app_t APP = {
     .id = "nfc", .name = "NFC", .summary = "PN532 reader: UID only",
-    .cat = HB_CAT_LAB, .perms = HB_PERM_HW_NFC, .icon = "nfc", .view = view, .stop = stop,
+    .cat = HB_CAT_RADIO, .perms = HB_PERM_HW_NFC, .icon = "nfc", .view = view, .stop = stop,
 };
 
 void hb_app_nfc_register(void) { hb_app_register(&APP); }

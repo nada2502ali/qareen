@@ -82,7 +82,7 @@ static void bad_exited(hb_task_t *t, void *ctx)
 int main(void)
 {
     static const hb_app_t APP = {
-        .id = "crashy", .name = "Crashy", .summary = "test", .cat = HB_CAT_LAB,
+        .id = "crashy", .name = "Crashy", .summary = "test", .cat = HB_CAT_TOOLS,
         .perms = 0, .icon = "wifi", .start = start_ok,
     };
     hb_app_register(&APP);
@@ -121,7 +121,7 @@ int main(void)
      * restart's start hook got HB_ERR_STATE from hb_task_start, because the crashing task still read as running. */
     {
         static const hb_app_t OWNER = {
-            .id = "owner", .name = "Owner", .summary = "test", .cat = HB_CAT_LAB,
+            .id = "owner", .name = "Owner", .summary = "test", .cat = HB_CAT_TOOLS,
             .perms = 0, .icon = "wifi", .start = owned_start,
         };
         hb_app_register(&OWNER);
@@ -143,7 +143,7 @@ int main(void)
      * app that could not come back looked like one that had. */
     {
         static const hb_app_t BAD = {
-            .id = "badstart", .name = "Bad start", .summary = "test", .cat = HB_CAT_LAB,
+            .id = "badstart", .name = "Bad start", .summary = "test", .cat = HB_CAT_TOOLS,
             .perms = 0, .icon = "wifi", .start = bad_start,
         };
         hb_app_register(&BAD);
