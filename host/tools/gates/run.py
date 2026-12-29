@@ -225,6 +225,16 @@ def explain(name, cmd, rc, out, limit_ctx=30, limit_tail=40):
     print("      exit: %s" % rc, flush=True)
 
 
+def unsilence(cmd):
+    """The gate's command with its redirections to /dev/null replaced by 2>&1.
+
+    A gate writes "make -s sweep >/dev/null 2>&1 && check" to keep a passing run quiet, and the same line throws away
+    the only reason a failing run has. Replacing the redirect rather than editing twenty Makefile lines means a gate
+    added tomorrow gets the reading without knowing this exists (Q878).
+    """
+    return cmd.replace(">/dev/null 2>&1", "2>&1").replace(">/dev/null", "2>&1")
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -311,6 +321,12 @@ def main():
                      len(part)))
         print("gates: recording against tree %s in %s" % (here, resume))
     green, failed, unrun = [], [], []
+    # Q878: a gate that silences its child and then fails leaves a verdict with no reading beside it, and the reading
+    # is the only thing that says what to fix. Twice in one day a nine-gate group looked like nine defects when it was
+    # one cause, and both times the cause was in a child whose output the gate had thrown away. The runner keeps it
+    # instead of asking twenty gate lines to stop redirecting: every ">/dev/null" in a gate's command is replaced by
+    # "2>&1" before the child runs, so the child's own words reach the failure line and the explain block.
+
     _CURRENT["part"], _CURRENT["done"] = part, done
     for name, cmd in part:
         # Only a green earns the skip. A recorded failure is re-run every time: a red that cannot be cleared by fixing
@@ -322,7 +338,7 @@ def main():
             print("gate %-22s re-run: its last record is %s, and only a green is skipped"
                   % (name, done[name]["state"]), flush=True)
         try:
-            proc = subprocess.Popen(["sh", "-c", cmd], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
+            proc = subprocess.Popen(["sh", "-c", unsilence(cmd)], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True,
                                     env=dict(os.environ, HB_FIXTURES=str(FIXTURES), HB_REPO_ROOT=str(ROOT),
                                              HB_OUT_DIR=str(run_out_dir(here))))
