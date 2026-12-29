@@ -18,8 +18,11 @@ import os
 import re
 import sys
 
+# QAREEN_ROOT, when the set passes it, is the repository root; without it the root is three directories above this
+# file (host/tests/check_gate_count.py), which is the same place. Two levels up is host/, and that mistake is why the
+# first version of this check read host/host/render/Makefile.
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("QAREEN_ROOT") or os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MAKEFILE = os.path.join(ROOT, "host", "render", "Makefile")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import split_gates  # noqa: E402  the one owner of how the set is cut

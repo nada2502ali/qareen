@@ -219,6 +219,8 @@ TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../co
 # Q804: the last gate compiles every suite with the warnings the CI compiler turns into errors, from one flag
 # list (host/tests/strict_flags.txt). Q801 and Q803 were both a suite calling a function no header declared:
 # gcc 11 warns, the CI compiler errors, so the suite built here and the host job was red there.
+# Q879: one sweep per tree. The runner exports HB_SWEEP_DIR, keyed by the tree; the sweep gate renders into it and
+# every gate that reads frames reads it instead of rendering its own. A reader that finds it missing says NOT RUN.
 GATES := \
   srcset="python3 check_srcset.py" \
   callers="python3 ../tests/check_callers.py" \
@@ -235,10 +237,10 @@ GATES := \
   gate-count="QAREEN_ROOT=../.. python3 ../tests/check_gate_count.py" \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
-  hidden-content="rm -rf /tmp/hb-hc && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-hc >/dev/null 2>&1 && QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
+  hidden-content="test -d ${HB_SWEEP_DIR} || { echo 'hidden-content: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; QAREEN_ROOT=../.. HB_FRAMES=${HB_SWEEP_DIR} python3 ../tests/check_hidden_content.py" \
   frame-dirs="python3 ../tests/check_frame_dirs.py --selftest && python3 ../tests/check_frame_dirs.py" \
   back-path="$(MAKE) -s render-crypto >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 check_back_path.py" \
-  bands="rm -rf $HB_OUT_DIR/bands && $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/bands >/dev/null 2>&1 && HB_OUT_DIR=$HB_OUT_DIR/bands python3 check_bands.py" \
+  bands="test -d ${HB_SWEEP_DIR} || { echo 'bands: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; HB_OUT_DIR=${HB_SWEEP_DIR} python3 check_bands.py" \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \
@@ -336,7 +338,7 @@ GATES := \
   scratch="python3 ../tests/check_scratch.py" \
   negative-controls-a="python3 ../tests/negative_controls.py ../.. --part 1/2" \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
-  sweep="$(MAKE) -s sweep" \
+  sweep="rm -rf ${HB_SWEEP_DIR} && $(MAKE) -s sweep HB_OUT_DIR=${HB_SWEEP_DIR}" \
   frame-manifest="python3 ../tests/check_frame_manifest.py" \
   claim-prose="python3 ../tests/check_claim_prose.py" \
   claim-counts="QAREEN_ROOT=../.. python3 ../tests/check_claim_counts.py" \
@@ -355,12 +357,12 @@ GATES := \
   board-docs="python3 ../tests/check_board_docs.py" \
   wifi-found="$(MAKE) -s render render-crypto >/dev/null 2>&1 && rm -rf /tmp/hb-gate-wifi && HB_ALLOW_DIRTY=1 HB_FAKE_APS_N=30 HB_NO_MANIFEST=1 HB_OUT_DIR=/tmp/hb-gate-wifi ./sweep.sh >/dev/null 2>&1 && python3 ../tests/check_wifi_found.py /tmp/hb-gate-wifi" \
   frame-baseline="git -C ../.. diff --quiet -- host/render/frames.sha256 || { echo 'frame-baseline: frames.sha256 in this working copy differs from the committed one - someone adopted a baseline and did not commit it, or a frame changed; review the diff and commit it'; false; }" \
-  frames="rm -rf /tmp/hb-gate-frames && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-frames >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 ../tests/check_frames.py /tmp/hb-gate-frames/t-deck" \
+  frames="test -d ${HB_SWEEP_DIR} || { echo 'frames: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; QAREEN_ROOT=../.. python3 ../tests/check_frames.py ${HB_SWEEP_DIR}/t-deck" \
   applayer="$(MAKE) -s render render-crypto >/dev/null 2>&1 && $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 ../tests/check_applayer.py" \
   cbmc="QAREEN_ROOT=../.. python3 ../tests/check_cbmc.py" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
-  ui-copy="rm -rf /tmp/hb-gate-ui-copy && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-ui-copy >/dev/null 2>&1 && HB_OUT_DIR=/tmp/hb-gate-ui-copy python3 ../tests/check_ui_copy.py" \
-  band-drawn="rm -rf /tmp/hb-gate-band && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-band >/dev/null 2>&1 && python3 ../tests/check_band_drawn.py /tmp/hb-gate-band" \
+  ui-copy="test -d ${HB_SWEEP_DIR} || { echo 'ui-copy: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; HB_OUT_DIR=${HB_SWEEP_DIR} python3 ../tests/check_ui_copy.py" \
+  band-drawn="test -d ${HB_SWEEP_DIR} || { echo 'band-drawn: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; python3 ../tests/check_band_drawn.py ${HB_SWEEP_DIR}" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
@@ -369,7 +371,7 @@ GATES := \
   gate-explain="python3 ../tests/check_gate_explain.py" \
   absence-names="python3 ../tests/check_absence_names.py" \
   hold-class="QAREEN_ROOT=../.. python3 ../tests/check_hold_class.py" \
-  refusal-reason="rm -rf /tmp/hb-gate-refusal-reason && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-refusal-reason >/dev/null 2>&1 && HB_OUT_DIR=/tmp/hb-gate-refusal-reason python3 ../tests/check_refusal_reason.py" \
+  refusal-reason="test -d ${HB_SWEEP_DIR} || { echo 'refusal-reason: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; HB_OUT_DIR=${HB_SWEEP_DIR} python3 ../tests/check_refusal_reason.py" \
   annotation-reserve="python3 ../tests/check_annotation_reserve.py" \
   readme-quarantine="python3 ../tests/check_readme_quarantine.py" \
   arabic-shape="$(MAKE) -s render-crypto >/dev/null && python3 ../tests/check_arabic_shape.py"
