@@ -515,9 +515,12 @@ static void stop(void)
     if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
 }
 
+/* Q886: no permission, because this page reads no IP network. It holds a monitor lease and reads the frames the
+ * radio hears; nothing it does opens a socket. The bit it used to hold stays in the table, unconsumed, until A5's
+ * socket layer declares it. */
 static const hb_app_t APP = {
     .id = "defense", .name = "Defense", .summary = "Rogue-AP and deauth watch on what this radio hears",
-    .cat = HB_CAT_DEFENCE, .perms = HB_PERM_NET_READ, .icon = "defense",
+    .cat = HB_CAT_DEFENCE, .perms = 0, .icon = "defense",
     .start = start, .stop = stop, .view = view,
 };
 

@@ -281,9 +281,12 @@ static void stop(void)
                          * is what clears a lease left by a stop that could not complete. */
 }
 
+/* Q886: no permission, because this page reads no IP network. It listens to channel state through the radio's own
+ * capture and holds a monitor lease; nothing it does opens a socket. The bit it used to hold stays in the table,
+ * unconsumed, until A5's socket layer declares it. */
 static const hb_app_t APP = {
     .id = "csi", .name = "Movement", .summary = "Motion from channel state, receive only",
-    .cat = HB_CAT_DEFENCE, .perms = HB_PERM_NET_READ, .icon = "monitor",
+    .cat = HB_CAT_DEFENCE, .perms = 0, .icon = "monitor",
     .start = start, .stop = stop, .view = view,
 };
 

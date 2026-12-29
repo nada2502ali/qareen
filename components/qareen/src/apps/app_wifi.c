@@ -913,9 +913,12 @@ static void stop(void)
     s_completed = true;
 }
 
+/* Q886: no permission, because this page reads no IP network. Its scan is passive and its join is a transmit,
+ * gated by HB_EFFECT_WIFI_JOIN and the radio lease - neither of which is a read of a network. The bit it used to
+ * hold stays in the table, unconsumed, until A5's socket layer declares it. */
 static const hb_app_t APP = {
     .id = "wifi", .name = "Wi-Fi", .summary = "Discovery, channel and signal analysis",
-    .cat = HB_CAT_RADIO, .perms = HB_PERM_NET_READ, .icon = "wifi",
+    .cat = HB_CAT_RADIO, .perms = 0, .icon = "wifi",
     .start = start, .stop = stop, .view = view,
 };
 

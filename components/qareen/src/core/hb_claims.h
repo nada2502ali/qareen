@@ -191,10 +191,10 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "app_monitor.c draws eight rows: five are formatted by hb_stat_fmt from hb_sys_state(), Uptime comes from the same state's uptime_s, and Radio and Events dropped read the radio and the event queue - six read hb_sys_state() and three bypass hb_stat_fmt, and a reading with no source is drawn -- instead of zero.")   \
     /* capabilities */                                                                      \
     X("C10", "WI-FI SCAN",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "HB_PERM_NET_READ, which the Wi-Fi Lab declares, and a radio lease", \
+      "a radio lease", \
       "hb_hal_wifi_scan() is passive since D88: it listens and sends no probe. No scope is asked for because it acts on nothing.")   \
     X("C11", "BLE SCAN",            HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "HB_PERM_NET_READ, which the BLE Lab declares, and a radio lease", \
+      "a radio lease", \
       "hb_hal_ble_scan() is passive since D88: it never answers an advertiser, so a device that only replies to a scan request is not seen.")   \
     X("C12", "SUB-GHZ RX",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a sub-GHz radio on the SPI bus: hb_hal_board probes the chip's VERSION register and reports the module when it answers, and hb_hal_subghz_present() answers that probe - so on a board with a working radio it is true. There is no receive path in this build", \

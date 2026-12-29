@@ -292,9 +292,12 @@ static void stop(void)
     hb_ui_app_chrome_hide(false);
 }
 
+/* Q886: no permission, because this page reads no IP network. It scans and lists, with no connect and no pairing
+ * path, and the scan is passive - it never answers an advertiser. The bit it used to hold stays in the table,
+ * unconsumed, until A5's socket layer declares it. */
 static const hb_app_t APP = {
     .id = "ble", .name = "BLE", .summary = "Nearby BLE advertisers and their signal strength",
-    .cat = HB_CAT_RADIO, .perms = HB_PERM_NET_READ, .icon = "ble",
+    .cat = HB_CAT_RADIO, .perms = 0, .icon = "ble",
     .stop = stop, .view = view,
 };
 
