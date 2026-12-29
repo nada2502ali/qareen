@@ -3850,6 +3850,9 @@ int main(int argc, char **argv)
         char name[96];
         s_shell = "app";
         snprintf(name, sizeof name, "app-%s", argv[2]);
+        /* Q881: the populated frame. With HB_CAPTURE the host HAL delivers a synthetic capture to the app's own
+         * callback, so this frame is the page with rows in it - the state none of the empty frames ever showed. */
+        if (getenv("HB_CAPTURE")) snprintf(name, sizeof name, "app-%s-full", argv[2]);
         dump(name);
         /* The fixture names the row or rows to press, and the surface behind them is a frame of its own: a
          * scene that stops at the options surface has no scan result on it, and the list is where the rows

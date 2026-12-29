@@ -261,12 +261,118 @@ static hb_result_t cap_drop(const char *owner)
  * page that draws "N of M" draws a number this build actually set rather than a fixture. */
 static uint8_t s_channel;
 
+/* ---- A synthetic capture: the populated state of the four defence pages (Q881) ---------------------------
+ * hb_hal_wifi_promiscuous() used to drop its callback on the floor, so no frame of neighbour, deauth, rogue-ap or
+ * storm ever had a row in it: the state a person sees when something is happening had never been photographed on any
+ * board, and every "frames read" for those pages was a proof about the empty state. The frames below go through the
+ * same callback the radio drives - the app's own frame_cb, then hb_detect_feed_raw, then the rules - so the page draws
+ * from the detector's inventory rather than from a number a stub returned. Opt-in with HB_CAPTURE: the empty state
+ * keeps its frames, because an empty airspace is a state the page must also get right.
+ *
+ * The addresses are real assignments so the vendor column has something true to say, and one of them is locally
+ * administered so the frame also carries the answer that is not a vendor at all. */
+static size_t cap_ssid(uint8_t *b, size_t at, const char *ssid)
+{
+    const size_t l = strlen(ssid);
+    b[at++] = 0;
+    b[at++] = (uint8_t)l;
+    memcpy(b + at, ssid, l);
+    return at + l;
+}
+
+/* A beacon: management, subtype 8. Address 1 broadcast, 2 and 3 the BSSID, the capability privacy bit at byte 34,
+ * then the elements - SSID, optionally the WPS vendor element, optionally a WPA2-PSK RSN. */
+static size_t cap_beacon(uint8_t *b, const char *ssid, const uint8_t mac[6], bool privacy, bool wps, bool rsn)
+{
+    memset(b, 0, 36);
+    b[0] = 0x80;
+    memset(b + 4, 0xFF, 6);
+    memcpy(b + 10, mac, 6);
+    memcpy(b + 16, mac, 6);
+    if (privacy) b[34] |= 0x10;
+    size_t at = cap_ssid(b, 36, ssid);
+    if (rsn) {
+        static const uint8_t RSN[] = { 48, 18, 0x01, 0x00, 0x00, 0x0F, 0xAC, 0x04, 0x01, 0x00,
+                                       0x00, 0x0F, 0xAC, 0x04, 0x01, 0x00, 0x00, 0x0F, 0xAC, 0x02 };
+        memcpy(b + at, RSN, sizeof RSN);
+        at += sizeof RSN;
+    }
+    if (wps) {
+        static const uint8_t WPS[] = { 221, 8, 0x00, 0x50, 0xF2, 0x04, 0x10, 0x04, 0x00, 0x00 };
+        memcpy(b + at, WPS, sizeof WPS);
+        at += sizeof WPS;
+    }
+    return at;
+}
+
+/* A deauthentication: management, subtype 12, the reason code at byte 24 - the byte the detector reads. */
+static size_t cap_deauth(uint8_t *b, const uint8_t bssid[6], const uint8_t dst[6], uint8_t reason)
+{
+    memset(b, 0, 26);
+    b[0] = 0xC0;
+    memcpy(b + 4, dst, 6);
+    memcpy(b + 10, bssid, 6);
+    memcpy(b + 16, bssid, 6);
+    b[24] = reason;
+    return 26;
+}
+
+/* One scenario per page, named by HB_CAPTURE, because the four pages ask four different questions and a single blob
+ * answers all of them at once: the first version delivered the storm's forty made-up addresses to every page, and the
+ * neighbour page counted them as access points - its band read "16 access points" about a capture that named seven.
+ * A page's evidence is the scenario it is about. */
+static void cap_deliver(const char *what, void (*cb)(const uint8_t *, int, int8_t, uint8_t))
+{
+    static const uint8_t hpe[6]    = { 0x00, 0x0B, 0x86, 0x11, 0x22, 0x01 };
+    static const uint8_t netgear[6]= { 0x00, 0x09, 0x5B, 0x11, 0x22, 0x02 };
+    static const uint8_t tplink[6] = { 0x00, 0x0A, 0xEB, 0x11, 0x22, 0x03 };
+    static const uint8_t huawei[6] = { 0x00, 0x18, 0x82, 0x11, 0x22, 0x04 };
+    static const uint8_t twin_a[6] = { 0x00, 0x0B, 0x86, 0x33, 0x44, 0x05 };
+    static const uint8_t twin_b[6] = { 0x00, 0x0A, 0xEB, 0x33, 0x44, 0x06 };
+    static const uint8_t local[6]  = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 };
+    static const uint8_t bcast[6]  = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+    uint8_t f[128];
+
+    /* The neighbourhood, and the only scenario that has one: a WPA2 network, an open one whose name is on the tripwire
+     * list, a WEP one, one that advertises WPS, a twin pair and a locally administered address. Seven addresses. */
+    const bool neighbourhood = !what || !strcmp(what, "neighbour") || !strcmp(what, "rogueap") ||
+                               !strcmp(what, "deauth");
+    if (neighbourhood) {
+        cb(f, (int)cap_beacon(f, "lab-net", hpe, true, false, true), -48, 6);
+        cb(f, (int)cap_beacon(f, "Free Public WiFi", netgear, false, false, false), -61, 6);
+        cb(f, (int)cap_beacon(f, "wep-net", tplink, true, false, false), -72, 6);
+        cb(f, (int)cap_beacon(f, "wps-net", huawei, true, true, true), -66, 6);
+        cb(f, (int)cap_beacon(f, "home", twin_a, true, false, true), -52, 6);
+        cb(f, (int)cap_beacon(f, "home", twin_b, true, false, true), -78, 6);
+        cb(f, (int)cap_beacon(f, "phone-hotspot", local, false, false, false), -70, 6);
+    }
+
+    /* A deauthentication burst from one address to the broadcast address: the shape a disconnection attack has. */
+    if (what && !strcmp(what, "deauth")) {
+        for (int i = 0; i < 30; i++) cb(f, (int)cap_deauth(f, twin_a, bcast, 7), -45, 6);
+    }
+
+    /* A storm of new addresses, and nothing else: the page counts addresses it has not seen before, so a capture with
+     * the neighbourhood in front of it would answer with a smaller number for a reason the page does not say. */
+    if (what && !strcmp(what, "storm")) {
+        for (int i = 0; i < 40; i++) {
+            uint8_t mac[6] = { 0x02, 0x33, 0x44, 0x55, (uint8_t)i, (uint8_t)(0x60 + i) };
+            char nm[16];
+            snprintf(nm, sizeof nm, "storm-%02d", i);
+            cb(f, (int)cap_beacon(f, nm, mac, false, false, false), (int8_t)(-82 - (i % 8)), 6);
+        }
+    }
+}
+
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
                                    void (*cb)(const uint8_t *, int, int8_t, uint8_t))
 {
-    (void)cb;
     if (!on) { s_channel = 0; return cap_drop(owner); }
-    return cap_take(owner);
+    const hb_result_t r = cap_take(owner);
+    /* The capture is delivered only once the lease is held, because a frame delivered to an app that was refused the
+     * radio is a page about a capture the device could not have made. */
+    if (r == HB_OK && cb && getenv("HB_CAPTURE")) cap_deliver(getenv("HB_CAPTURE"), cb);
+    return r;
 }
 
 hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)

@@ -312,6 +312,22 @@ for b in $BOARDS; do
     if [ ! -e ""$BO"/app-$a.layout" ]; then
       echo "FAIL $b app $a: wrote no frame"; fail=$((fail+1))
     fi
+    # Q881: the four defence pages also get a frame with something in it. HB_CAPTURE makes the host HAL deliver a
+    # synthetic capture through the app's own callback, so the page draws the detector's inventory and its rules; the
+    # empty frames above stay, because an empty airspace is a state the page must also get right. A populated frame
+    # that comes back empty is a failure, not a picture: the words below are the page's own, read from the frame.
+    case "$a" in
+      neighbour|deauth|rogueap|storm)
+        HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-full.layout" ]; then
+          echo "FAIL $b app $a: the populated frame was not written"
+          fail=$((fail+1))
+        elif ! python3 check_populated.py "$a" "$BO/app-$a-full.layout"; then
+          echo "FAIL $b app $a: the populated frame is not populated"
+          fail=$((fail+1))
+        fi
+        ;;
+    esac
     # An app may render more than its opening surface - the Wi-Fi list lives behind the Results row - so
     # every frame the app wrote is checked, not only the one named after it.
     for f in "$BO"/app-$a*.layout; do

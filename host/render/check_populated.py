@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""A populated frame is not a frame that exists; it is a frame with the page's own words in it.
+
+Q881: the four defence pages were photographed only in their empty state, because the harness never called the
+promiscuous callback the radio drives. A frame that exists but draws the empty page would pass every check the sweep
+already has - it is a valid frame of a valid state - so this reads the frame's own text and asks for the words the
+populated state has to carry. The words are the page's, not a label invented here.
+"""
+import json
+import sys
+
+# page: the words a populated frame must carry, and why each one is there
+REQUIRED = {
+    # the vendor column reads a registry assignment, and the flag words are on the rows
+    "neighbour": ["HPE/Aruba", "open", "WPS"],
+    # a deauthentication burst is a finding, and the page says how many frames it counted
+    "deauth": ["Deauth", "Broadcast / targeted"],
+    # the twin: one name from two addresses
+    "rogueap": ["twin"],
+    # the storm counts new addresses in its window
+    "storm": ["new"],
+}
+
+
+# page: the words its band sentence must carry. The band is composed from the counts the page read, so it is where a
+# capture that leaked into another page's evidence shows up: the first version fed forty storm addresses to every page
+# and the neighbour band read "16 access points" about a capture that named seven.
+BAND = {
+    "neighbour": "7 access points",
+    "deauth": "listening on",
+    "rogueap": "home seen from",
+    "storm": "40 new addresses",
+}
+
+
+def main():
+    page, path = sys.argv[1], sys.argv[2]
+    want = REQUIRED.get(page)
+    if not want:
+        sys.exit("check_populated: no requirement written for page %r" % page)
+    rec = json.load(open(path))
+    text = " ".join(t.get("t", "") for t in rec.get("texts", []))
+    missing = [w for w in want if w.lower() not in text.lower()]
+    if missing:
+        print("check_populated: %s: %d string(s) drawn and no %s in the frame"
+              % (page, len(text.split(" ")), ", ".join(repr(w) for w in missing)))
+        return 1
+    band = rec.get("say") or ""
+    if BAND[page].lower() not in band.lower():
+        print("check_populated: %s: the band reads %r and does not carry %r - the capture and the page disagree about "
+              "what was fed" % (page, band, BAND[page]))
+        return 1
+    print("check_populated: %s: every required word drawn (%s), band %r" % (page, ", ".join(want), band))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
