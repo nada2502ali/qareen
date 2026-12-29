@@ -275,8 +275,8 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * pressed. The list is fixed, not enumerated, and each candidate is passed as four wire-order bytes, the same form
      * the token's CIDR is held in (audit Q07, fixed). */                                     \
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "a confirmed scope whose token names this action, permission to read the network, and an armed launch", \
-      "the launch asks the app gate for the scoped-app effect before an app starts; this page asks the scope for each candidate - once to draw each row, and again when one is pressed - and a target outside the scope is refused.")   \
+      "a confirmed scope whose token names this action and an armed launch", \
+      "the launch asks the app gate for the scoped-app effect before an app starts; this page asks the scope for each candidate - once to draw each row, and again when one is pressed - and a target outside the scope is refused. It declares no network permission, because it reads no network; the page that reads one declares it the day it has a path to read.")   \
     X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \
       "list_dir() reads the storage root; with no card the page says so instead of drawing an empty directory.")   \

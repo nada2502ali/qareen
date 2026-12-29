@@ -194,7 +194,12 @@ static void stop(void)
 
 static const hb_app_t APP = {
     .id = "recon", .name = "Asset Recon", .summary = "Checks a target against the confirmed scope",
-    .cat = HB_CAT_DEFENCE, .perms = HB_PERM_NET_READ,
+    /* Q885: no permission, because this page reads no network. It held HB_PERM_NET_READ, which hb_app.c:85 enforces
+     * at launch - so an operator granted a bit, the device insisted on it, and the app it unlocked called no socket,
+     * no ARP read and no resolver. A5's app declares the bit the day it has a network path to read; until then a
+     * permission here is a claim this tree cannot keep, and a mask with one unearned bit in it teaches an operator to
+     * ignore the next. */
+    .cat = HB_CAT_DEFENCE, .perms = 0,
     .needs_scope = true, .needs_confirm = true, .icon = "mission",
     .view = view, .stop = stop,
 };
