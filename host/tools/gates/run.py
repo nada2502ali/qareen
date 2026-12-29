@@ -225,6 +225,12 @@ def explain(name, cmd, rc, out, limit_ctx=30, limit_tail=40):
     print("      exit: %s" % rc, flush=True)
 
 
+def sweep_dir(here):
+    """The one sweep directory for a tree: Q879. Keyed by the tree, not the clock, so a re-run reads what the last run
+    measured instead of measuring again - which is what makes the resume file honest. Read-only for every reader."""
+    return pathlib.Path("/tmp/hb-sweep-%s" % here.replace("+", "-"))
+
+
 def unsilence(cmd):
     """The gate's command with its redirections to /dev/null replaced by 2>&1.
 
@@ -321,6 +327,9 @@ def main():
                      len(part)))
         print("gates: recording against tree %s in %s" % (here, resume))
     green, failed, unrun = [], [], []
+    # Q879: the sweep is a gate and the readers read its directory, so it runs before them whatever order the Makefile
+    # declares. A reader that ran first on a cold tree would say NOT RUN about a sweep that was about to happen.
+    part = sorted(part, key=lambda nc: (nc[0] != "sweep",))
     # Q878: a gate that silences its child and then fails leaves a verdict with no reading beside it, and the reading
     # is the only thing that says what to fix. Twice in one day a nine-gate group looked like nine defects when it was
     # one cause, and both times the cause was in a child whose output the gate had thrown away. The runner keeps it
@@ -341,7 +350,8 @@ def main():
             proc = subprocess.Popen(["sh", "-c", unsilence(cmd)], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True,
                                     env=dict(os.environ, HB_FIXTURES=str(FIXTURES), HB_REPO_ROOT=str(ROOT),
-                                             HB_OUT_DIR=str(run_out_dir(here))))
+                                             HB_OUT_DIR=str(run_out_dir(here)),
+                                             HB_SWEEP_DIR=str(sweep_dir(here))))
             _CURRENT["proc"] = proc
             # Peak memory of the child and everything it spawned, as a high-water mark. A gate that is killed has no
             # exit code of its own that says why, so the number that separates "ran out of memory" from "was killed for
