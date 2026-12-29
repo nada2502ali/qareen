@@ -172,13 +172,18 @@ static void cmd_logs(void)
 
 typedef struct { const char *name; uint32_t perm; void (*fn)(void); } cmd_t;
 
+/* Q887: "radio" and "scope" read state and nothing else - the radio's mode and owner, the scope's id, name, CIDR,
+ * token id, operator and denial count. They held HB_PERM_NET_READ, which no command here earns: this console reads
+ * no IP network. They take the console's own rule instead, HB_PERM_SYS_ADMIN, which is the permission this app
+ * declares and hb_app.c:85 enforces at launch - so the check restates who may open the console rather than adding a
+ * condition to it, and it is a bit the operator can see and reason about. */
 static const cmd_t CMDS[] = {
     { "help",   0,                  cmd_help },
     { "status", 0,                  cmd_status },
     { "apps",   HB_PERM_STORAGE_R,  cmd_apps },
     { "hw",     HB_PERM_HW_GPIO,    cmd_hw },
-    { "radio",  HB_PERM_NET_READ,   cmd_radio },
-    { "scope",  HB_PERM_NET_READ,   cmd_scope },
+    { "radio",  HB_PERM_SYS_ADMIN,  cmd_radio },
+    { "scope",  HB_PERM_SYS_ADMIN,  cmd_scope },
     { "logs",   HB_PERM_STORAGE_R,  cmd_logs },
 };
 #define NCMDS (sizeof(CMDS) / sizeof(CMDS[0]))
