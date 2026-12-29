@@ -13,6 +13,7 @@
  */
 #include "hb_apps.h"
 #include "hb_detect.h"
+#include "hb_oui.h"
 #include "hb_findings.h"
 #include "hb_finding_record.h"
 #include "hb_sys.h"
@@ -211,7 +212,12 @@ static void page_fill(void)
         else if (a->wps) snprintf(flag, sizeof flag, "WPS");
         else if (tripwire(a->ssid)) snprintf(flag, sizeof flag, "looks like a tool");
         else snprintf(flag, sizeof flag, "no flag");
-        snprintf(sub, sizeof sub, "ch %u, %d dBm, %s", (unsigned)a->chan, (int)a->rssi, sec_word(a->cls));
+        /* A4's vendor column: the table's answer when it has one, and when it does not the words that say why - an
+         * "unknown" alone would read as a vendor nobody has heard of rather than as a table this build does not carry. */
+        const char *ven = hb_oui_vendor(a->bssid);
+        if (ven) snprintf(sub, sizeof sub, "ch %u, %d dBm, %s, %s", (unsigned)a->chan, (int)a->rssi, sec_word(a->cls), ven);
+        else snprintf(sub, sizeof sub, "ch %u, %d dBm, %s, unknown, %u-prefix table",
+                      (unsigned)a->chan, (int)a->rssi, sec_word(a->cls), (unsigned)hb_oui_count());
         hb_sheet_row_static(pg.body, a->named && a->ssid[0] ? a->ssid : "(hidden)", sub, flag,
                             (a->cls == HB_CLASS_OPEN || a->cls == HB_CLASS_WEP) ? HB_C_DANGER
                             : (a->wps || tripwire(a->ssid)) ? HB_C_WARN : HB_C_TXT2, false);

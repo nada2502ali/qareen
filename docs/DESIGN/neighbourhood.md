@@ -39,9 +39,15 @@ Does not have, and A4 needs each of these:
    `frames` (beacons heard for this address). The table is the inventory; a second table would be a second answer.
 2. A per-channel counter, 14 channels, decaying over the same window as the storm rule, so the load bar is frames per
    second over the dwell and not a lifetime total.
-3. OUI: a small compiled table of prefixes for the vendors a home network actually contains (about 40 entries, flash cost
-   a few hundred bytes), plus a file on the card when one is present, plus the survey's broken case - when neither has
-   the prefix, the row reads "unknown" and the page says the table is short rather than implying the vendor is unknown.
+3. OUI: a small compiled table of prefixes for the vendors a home network actually contains. **What ships: 48 prefixes
+   over 36 vendors, in `hb_oui.c`, about 1.7 KB of source and a few hundred bytes of flash, taken from the IEEE MA-L
+   registry (oui.csv, fetched 2026-12-29) with short labels written for a 6-row page.** The row reads the vendor when the
+   table holds the prefix, and otherwise reads "unknown, 48-prefix table" - the number is `hb_oui_count()`, so the page
+   cannot say a count the table does not hold. **Not built: the file on the card.** A card table would make the answer
+   depend on which card is in the slot, and nothing on this page reads the card today, so the compiled table is the only
+   source and the row says so. A locally administered address (first octet's 0x02) reads nothing even when its first
+   three bytes match an entry: a randomiser or a soft AP makes that address up, and naming the vendor it copies would be
+   the page saying who is transmitting when nobody knows.
 4. WPS parsing in the beacon element loop: vendor IE 221 with type 0x104A. A row reads "advertised" or "not advertised",
    never "off".
 5. The page: a list sorted by channel then by signal, one row per AP with its flags; a channel-load section labelled

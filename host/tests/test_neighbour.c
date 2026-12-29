@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../tests/stub_log.c
+// deps: ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_oui.c ../tests/stub_log.c
 // A4 NEIGHBOURHOOD: the inventory, measured on the table rather than on a page.
 //
 // Five sentences, each able to fail alone:
@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include "hb_detect.h"
+#include "hb_oui.h"
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -129,6 +130,30 @@ int main(void)
         hb_detect_feed_raw(raw, at, -50, 6, 1000, out, 8);
         n = hb_detect_aps(aps, 8);
         check("a beacon without the element is not advertised, not off", n == 1 && !aps[0].wps);
+    }
+
+    /* 7. The vendor column: a prefix the table holds reads its vendor, one it does not reads nothing, and the count is
+     * the table's own number rather than a word the page keeps beside it. */
+    {
+        uint8_t known[6]   = { 0x00, 0x0B, 0x86, 0x11, 0x22, 0x33 };
+        uint8_t known2[6]  = { 0x00, 0x09, 0x5B, 0x11, 0x22, 0x33 };
+        uint8_t unknown[6] = { 0xDE, 0xAD, 0xBE, 0x11, 0x22, 0x33 };
+        const char *v1 = hb_oui_vendor(known);
+        const char *v2 = hb_oui_vendor(known2);
+        check("a prefix the table holds reads its vendor", v1 != NULL && strcmp(v1, "HPE/Aruba") == 0);
+        check("two prefixes the table holds read two different vendors", v2 != NULL && strcmp(v2, "NETGEAR") == 0);
+        check("a prefix the table does not hold reads nothing, not a guess", hb_oui_vendor(unknown) == NULL);
+        check("the count is the number of prefixes the table holds", hb_oui_count() == 48);
+    }
+
+    /* 8. A locally administered address is nobody's vendor even when its first three bytes are in the table: a
+     * randomiser or a virtual interface makes that address up, and naming the vendor it copies is the page inventing a
+     * fact about who is transmitting. */
+    {
+        uint8_t local[6]  = { 0x02, 0x0B, 0x86, 0x11, 0x22, 0x33 };
+        uint8_t global[6] = { 0x00, 0x0B, 0x86, 0x11, 0x22, 0x33 };
+        check("a locally administered address is not given a vendor", hb_oui_vendor(local) == NULL);
+        check("the same three bytes without the local bit do read a vendor", hb_oui_vendor(global) != NULL);
     }
 
     printf("test_neighbour: %d passed, %d failed\n", s_pass, s_fail);
