@@ -4819,3 +4819,19 @@ record that cannot say what it protected is the same defect as a record that say
 
 What would change that: if either body ever grows a capture name or a count of them, it belongs in `CARD_LIST` the day it
 does, and this paragraph is the reason a reviewer should ask.
+
+## 2026-12-29: the device build goes last, because it stamps the frames
+
+**Rule.** A device build rewrites `build/esp-idf/qareen/gen/hb_build.h`, and that header carries the commit the render
+binary stamps into every frame's layout record. So any frame rendered after a device build is stamped with the tree that
+build ran on, and a set that follows a device build on a newer commit reads frames from the older one: `frames`, `ui-copy`
+and `refusal-reason` fail together with `rendered from <older>, offered for <tip> or <parent>`.
+
+**Order.** Set first, device build after it. If the header has already been rewritten - or the commit moved after a build -
+the repair is `python3 host/tests/gen_build.py --out build/esp-idf/qareen/gen` at the commit under test, then the render
+binaries rebuilt (`make -s render render-asan render-crypto`), then the sweep. Clearing the render or sweep directories
+does not help: the stale commit is in the header the binary compiles, not in the directory.
+
+**Why it is a rule and not a note.** It cost two sets in one day, and both times the failure read like a copy defect - one
+frame record naming a commit two back - rather than like a build-order problem. A note in a report would be read once; a
+rule is what the next run of the set consults.
