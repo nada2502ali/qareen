@@ -56,6 +56,7 @@ typedef enum {
     X(SCOPED_APP,    HB_AUTH_SCOPE_TOKEN)                               \
     X(RADIO_TX,      HB_AUTH_SCOPE_TOKEN)                               \
     X(CARD_WRITE,    HB_AUTH_PRESENCE | HB_AUTH_MANAGEMENT_TOKEN)      \
+    X(CARD_READ,     HB_AUTH_MANAGEMENT_TOKEN)                          \
     X(IR_TX,         HB_AUTH_SCOPE_TOKEN)                               \
     X(ERASE,         HB_AUTH_SCOPE_TOKEN)                               \
     X(DEAUTH,        HB_AUTH_NONE)                                      \
@@ -203,7 +204,8 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
     X(BASELINE_SET,  false)                                             \
     X(RADIO_RX,      false)                                             \
     X(WIFI_JOIN,     false)                                             \
-    X(WIFI_AP,       false)
+    X(WIFI_AP,       false)                                             \
+    X(CARD_READ,     false)
 
 /* Total on purpose: one row per effect, counted and asserted against the enum, so an effect added to the enum
  * without a decision here does not compile. The list is what the coupling in host/tests/test_gate.c reads, and a
@@ -290,6 +292,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_RADIO_RX:      return "radio receive";
     case HB_EFFECT_WIFI_JOIN:     return "wifi join";
     case HB_EFFECT_WIFI_AP:       return "wifi access point";
+    case HB_EFFECT_CARD_READ:     return "card read";
     default:                    return "?";
     }
 }
@@ -318,6 +321,7 @@ static inline const char *hb_gate_effect_key(hb_effect_t e)
     case HB_EFFECT_RADIO_RX:      return "radio_rx";
     case HB_EFFECT_WIFI_JOIN:     return "wifi_join";
     case HB_EFFECT_WIFI_AP:       return "wifi_ap";
+    case HB_EFFECT_CARD_READ:     return "card_read";
     default:                    return "unknown";
     }
 }

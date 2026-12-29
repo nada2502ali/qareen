@@ -197,6 +197,14 @@ static esp_err_t get_file(httpd_req_t *r)
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
         httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
         return deny_bad(r, "bad name");
+    /* Q888: the gate, before a byte leaves. A capture leaving the card is an act of the same weight as one
+     * arriving, and until this line the page recorded every upload and no download - a token holder could take
+     * every capture on the card and the chain said nothing. The authority is the management token, the same
+     * credential the upload presents, and the decision is recorded by the gate itself. */
+    {
+        const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_CARD_READ, HB_AUTH_MANAGEMENT_TOKEN);
+        if (g != HB_GATE_ALLOW) return deny_perm(r, hb_gate_decision_name(g));
+    }
     char path[256];
     capture_path(path, sizeof path, name);
     FILE *f = fopen(path, "rb");
@@ -204,9 +212,28 @@ static esp_err_t get_file(httpd_req_t *r)
     httpd_resp_set_type(r, "application/octet-stream");
     char buf[512];
     size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0) httpd_resp_send_chunk(r, buf, (ssize_t)n);
+    size_t sent = 0;
+    bool whole = true;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) {
+        /* A client that goes away mid-file is a download that did not finish, and the record says so rather than
+         * claiming the capture left when half of it did. */
+        if (httpd_resp_send_chunk(r, buf, (ssize_t)n) != ESP_OK) { whole = false; break; }
+        sent += n;
+    }
     fclose(f);
-    httpd_resp_send_chunk(r, NULL, 0);
+    if (whole) httpd_resp_send_chunk(r, NULL, 0);
+    /* The outcome record, shaped like the upload's: what left, how much of it, and the authority that allowed it.
+     * A record that did not land is a gap in the chain and the writer logs it; the download is not turned into a
+     * failure the client can retry into a duplicate. */
+    {
+        hb_effect_proof_t proof;
+        memset(&proof, 0, sizeof proof);
+        char obs[160];
+        snprintf(obs, sizeof obs, "capture/%.64s %u bytes, %s", name, (unsigned)sent,
+                 whole ? "streamed to the transfer page" : "the client stopped mid-file");
+        hb_effect_proof_set(&proof, whole, "authority: management_token", obs);
+        (void)hb_effect_record(HB_EFFECT_CARD_READ, 0, "web:capture", whole ? HB_OK : HB_ERR, &proof);
+    }
     return ESP_OK;
 }
 

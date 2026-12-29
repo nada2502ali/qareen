@@ -4786,3 +4786,21 @@ now the rule the code states rather than a category it inferred.
 
 Why here rather than in the commit message: this changes what a case file contains, and a reader of the record needs to
 know why one launch is missing from it. A commit message is read once.
+
+## 2026-12-29: a capture leaving the card is its own effect, not a card write
+
+The transfer page recorded every upload and no download. `POST /put` asks the gate for `HB_EFFECT_CARD_WRITE` with the
+management token and writes an outcome record with the digest of what landed; `GET /get` checked the token, the transfer
+switch and the name, then streamed the capture and wrote nothing. A token holder could take every capture on the card
+and the chain would not say a file had left.
+
+The fix adds `HB_EFFECT_CARD_READ` rather than reusing `CARD_WRITE`. A record that says a write happened when a capture
+left the card is the defect this pass keeps finding: the record reporting on something other than what it measured. The
+read's authority is the management token alone - the credential the upload presents - because no presence path exists for
+a download from another machine, and a row of `HB_AUTH_NONE` would have made the read a class the register refuses.
+
+What the chain holds now: the gate's decision, and an outcome record under `web:capture` naming the file, the bytes that
+left and whether the client took the whole file. A client that goes away mid-file records `proved=false` rather than
+claiming the capture left when half of it did. The listings - `/`, `/status`, `/files` - are not covered by this: they
+enumerate rather than hand over a capture, and if they are to be recorded they get their own row rather than widening
+this one.

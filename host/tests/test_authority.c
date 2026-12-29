@@ -62,12 +62,21 @@ int main(void)
           eval(HB_EFFECT_SCOPED_APP, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
     check("management_token offered to the console write is refused as an authority",
           eval(HB_EFFECT_CONSOLE_WRITE, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
-    /* The mirror: no effect accepts management_token alone, and if one is ever added this fires. */
+    /* Q888: the mirror now has a subject. HB_EFFECT_CARD_READ is the first effect that accepts the management token
+     * alone - a capture leaving the card is approved by the credential the transfer page presents and by nothing
+     * else - so the direction this block was waiting for is measured instead of asserted absent, and the count is
+     * kept so a second one arrives with a failure rather than quietly. */
     {
         int mgmt_only = 0;
         for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++)
             if (hb_gate_effect_authorities((hb_effect_t)e) == HB_AUTH_MANAGEMENT_TOKEN) mgmt_only++;
-        check("no effect declares management_token alone, so the mirror case has no subject today", mgmt_only == 0);
+        check("exactly one effect declares management_token alone, and it is the card read", mgmt_only == 1);
+        check("the management token alone is accepted where it is declared",
+              eval(HB_EFFECT_CARD_READ, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_ALLOW);
+        check("a scope token is refused on the card read, whose set is the management token",
+              eval(HB_EFFECT_CARD_READ, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
+        check("no authority offered to the card read is refused as an authority",
+              eval(HB_EFFECT_CARD_READ, HB_AUTH_NONE) == HB_GATE_REFUSED_AUTHORITY);
     }
 
     /* 3. No authority at all refuses wherever one is declared, and never falls through to the scope. */

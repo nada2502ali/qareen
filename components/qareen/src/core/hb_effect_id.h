@@ -66,5 +66,12 @@ typedef enum hb_effect_e {
     /* The management access point the file-transfer page rides on: the device offering a service on a
      * network it runs. Its own row and its own bit, because it is a door and doors are counted. */
     HB_EFFECT_WIFI_AP,
+    /* Q888: a capture leaving the card. Its own row rather than CARD_WRITE, because a chain entry that says a write
+     * happened when a capture left the card is a record reporting on something other than what it measured. The
+     * authority is the management token, the same credential the transfer page presents for an upload; there is no
+     * presence path, because nobody standing at the device is involved in a download from another machine. Until this
+     * row existed, the page recorded every upload and no download: a token holder could take every capture on the
+     * card and the chain said nothing. */
+    HB_EFFECT_CARD_READ,
     HB_EFFECT__COUNT
 } hb_effect_t;

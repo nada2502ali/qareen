@@ -26,6 +26,8 @@ the code again rather than describing the intent.
 | `hb_hal_ble_scan` | was: SCAN_REQ to every advertiser (D88) | `HB_EFFECT_RADIO_TX` if active | - | - | passive now: nothing to record |
 | `hb_hal_nfc_poll` | would drive the reader field and read a UID | `HB_EFFECT_RADIO_TX` | `hb_effect_run` when it is built | the UID it read: `uid=04A2...` | not yet: the call is a stub that returns `HB_ERR` |
 | `hb_hal_subghz_*` | nothing: no transmit is compiled in | - | - | - | - |
+| `hb_web` GET /get | a capture leaves the card, over the management AP | `HB_EFFECT_CARD_READ` | `hb_gate_check` at hb_web.c, before a byte is read | the outcome record names the file, the bytes sent and whether the client took the whole file (`web:capture`) | yes, `proved` when the gate allows and the record lands; a client that stops mid-file records `proved=false` |
+| `hb_web` POST /put | a file arrives into the inbox | `HB_EFFECT_CARD_WRITE` | `hb_gate_check` at hb_web.c:257 | the digest of what was written and that it was renamed into place (`web:inbox`) | yes |
 | `app_files` | reads the tree; no write path exists | `HB_EFFECT_CARD_WRITE` / `HB_EFFECT_ERASE` when one does | - | the file read back and hashed | - |
 | `app_terminal` | reads module and radio state | - | - | - | - |
 
