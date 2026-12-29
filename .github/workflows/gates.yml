@@ -263,7 +263,8 @@ jobs:
     # Q12, closed from inside CI: a push creates one run, for the commit it lands on, and the commits under that head are judged by
     # nothing - 37659333 changes device sources and has no check-run at all because it went up in the same push
     # as d788ce05. check_verdicts names it and could not fix it: the box has no token, the runner does. This job
-    # is the repair, from inside CI, after the set: check_verdicts --list-missing names the commits, and each one
+    # is the repair, from inside CI, after the set: the "check_verdicts: missing <sha>" lines of the gate's failing
+    # run name the commits (not a --list-missing flag, which gave a different answer on 2026-12-29), and each one
     # with no run of its own gets a gates run dispatched on its sha. Bounded to a few per run and idempotent by
     # checking for an existing run first, so a broken dispatcher cannot spin and two runs cannot dispatch the
     # same commit twice. It never turns the set red: a repair that could not be made is reported, not blamed on
@@ -285,7 +286,12 @@ jobs:
       - name: dispatch a gates run on every device-changing commit that has none
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 .github/ci/dispatch_missing.py
+        # The repair proves itself first: on 2026-12-29 this job reported "nothing to dispatch" while the verdicts gate
+        # failed on the same push, and a repair that reports success over a red is worse than the red. The selftest is
+        # the disagreement as a case - a commit the gate names must reach the dispatch list.
+        run: |
+          python3 .github/ci/dispatch_missing.py --selftest
+          python3 .github/ci/dispatch_missing.py
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 15

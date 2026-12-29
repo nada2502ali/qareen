@@ -4764,8 +4764,11 @@ it found and says how to push them one at a time; its classification is `check_v
 the gate's own `needs_run()`, so the hook cannot drift from the gate. Install it once per clone:
 `git config core.hooksPath .githooks`.
 
-The repair is mechanical and now automatic (`.github/ci/dispatch_missing.py`): after the set, CI asks
-`check_verdicts --list-missing` which commits in the window have no verdict and dispatches a gates run on
-each one that has no run of its own, bounded and idempotent. That closes the hole for what has already
+The repair is mechanical and now automatic (`.github/ci/dispatch_missing.py`): after the set, CI reads the
+`check_verdicts: missing <sha>` lines from the gate's own failing run and dispatches a gates run on each one
+that has no run of its own, bounded and idempotent. It read a `--list-missing` flag until 2026-12-29, when
+the flag and the failing run gave different answers on the same push - the gate named 7e7861c7 and the
+dispatcher said there was nothing to dispatch - so the flag is gone and there is one list, printed by the
+check that fails. That closes the hole for what has already
 landed. It does not make the rule unnecessary: a dispatched run costs a full set and a round trip, and the
 rule costs one push.

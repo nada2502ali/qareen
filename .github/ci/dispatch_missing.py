@@ -8,8 +8,9 @@ the render stubs, it went up in the same push as d788ce05, and it has no check-r
 named it (`a commit with no verdict is not a commit that passed - dispatch the gates workflow on that
 SHA`), which is the gate doing its job; what was missing was anybody with a token to act on the sentence.
 
-The runner has one. So this runs after the set and does one thing: ask check_verdicts for the commits it
-would call missing (`--list-missing`, so the rules live in one place), and dispatch gates on them.
+The runner has one. So this runs after the set and does one thing: read the commits check_verdicts names in its
+own failing run (the `check_verdicts: missing <sha>` lines, so the rules and the list live in one place) and
+dispatch gates on them.
 
 Two conditions, both about not making it worse:
 
@@ -40,6 +41,7 @@ fails because a repair could not be made is a gate that reports the repair, not 
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -85,23 +87,86 @@ def _detail(e):
         return str(e)
 
 
-def missing_commits(flag="--list-missing"):
-    """The commits check_verdicts would call missing, from check_verdicts itself."""
+MISSING = re.compile(r"^check_verdicts: missing ([0-9a-f]{40})\b")
+
+
+def parse_missing(report):
+    """The commits the gate's FAILING run named, in the order it named them.
+
+    2026-12-29: this job used to ask the same gate a second question - `--list-missing` - and on one push the two
+    answers disagreed: the gate failed on 7e7861c7 ("a commit with no verdict is not a commit that passed") while the
+    dispatcher's list came back empty and it said "nothing to dispatch". A repair that reports success while the gate
+    fails is worse than the red, because the next one of these looks handled. So the flag is gone and this reads the
+    gate's own failure lines: one list, printed by the check that fails, and a divergence would have to be inside a
+    single run rather than between two of them.
+    """
+    out = []
+    for line in report.splitlines():
+        m = MISSING.match(line.strip())
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def missing_commits(flag=None):
+    """The commits check_verdicts names, from check_verdicts itself: its failing run for the missing list, and
+    --list-failed for the commits that were judged and failed."""
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     gate = os.path.join(root, "host", "tests", "check_verdicts.py")
+    argv = [sys.executable, gate] + ([flag] if flag else [])
     try:
-        out = subprocess.run([sys.executable, gate, flag], cwd=root,
-                             capture_output=True, text=True, timeout=180)
+        out = subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
         say("error", "dispatch_missing: check_verdicts could not be run (%s), so nothing was dispatched" % e)
         return None
-    if out.returncode != 0:
-        say("error", "dispatch_missing: check_verdicts --list-missing exited %d, so nothing was dispatched"
-            % out.returncode)
+    if flag:
+        if out.returncode != 0:
+            say("error", "dispatch_missing: check_verdicts %s exited %d, so nothing was dispatched"
+                % (flag, out.returncode))
+            for line in (out.stdout + out.stderr).strip().splitlines()[-6:]:
+                print("  " + line)
+            return None
+        return [ln.strip() for ln in out.stdout.splitlines() if len(ln.strip()) == 40]
+    # No flag: the gate exits 1 when it has something to say, and that is the answer, not an error.
+    if out.returncode not in (0, 1):
+        say("error", "dispatch_missing: check_verdicts exited %d, so nothing was dispatched" % out.returncode)
         for line in (out.stdout + out.stderr).strip().splitlines()[-6:]:
             print("  " + line)
         return None
-    return [ln.strip() for ln in out.stdout.splitlines() if len(ln.strip()) == 40]
+    return parse_missing(out.stdout)
+
+
+def selftest():
+    """The divergence that made this a defect, as a case.
+
+    2026-12-29: the gate named 7e7861c7 and the dispatcher's list came back empty on the same push. The two answers
+    came from the same function asked at different moments, and the only way the second is empty is a cover pass that
+    read a compare with no file list as "no device paths changed". Whatever the cause was that day, the property this
+    file now has is that it cannot disagree with the gate: it reads the gate's failing lines. The case below is the
+    shape of the disagreement - a commit the gate names - and asserts it reaches the dispatch list.
+    """
+    fails = 0
+    named = "a" * 40
+    report = ("check_verdicts: 1 of the last 20 commit(s) on o/r change what a device build compiles and have no "
+              "device-build verdict:\n"
+              "check_verdicts: missing %s hb_hal_host.c is a device path and nothing covers it\n"
+              "  aaaaaaaa  hb_hal_host.c is a device path and nothing covers it\n"
+              "check_verdicts: a commit with no verdict is not a commit that passed\n" % named)
+    got = parse_missing(report)
+    if got != [named]:
+        fails += 1
+        print("FAIL the gate named %s and the dispatcher read %r" % (named[:8], got))
+    # A green run prints verdicts it read, and none of them is a missing commit.
+    green = "check_verdicts: 1234abcd judged from run 99\ncheck_verdicts: 5678ef90 judged from run 100\n"
+    if parse_missing(green):
+        fails += 1
+        print("FAIL a green report produced a missing commit: %r" % parse_missing(green))
+    # The same sha twice is one dispatch, not two.
+    if len(parse_missing(report + report)) != 1:
+        fails += 1
+        print("FAIL a report naming one commit twice produced two dispatches")
+    print("dispatch_missing selftest: 3 case(s), %d failed" % fails)
+    return 1 if fails else 0
 
 
 def ensure_tag(sha):
@@ -193,4 +258,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv[1:]:
+        sys.exit(selftest())
     sys.exit(main())

@@ -118,7 +118,7 @@ def selftest():
         (run, "in_progress", "", False, "no run is judging anything here"),
     ]
     coverage = [
-        (True, [], True, "a later verdict, no device path changed"),
+        (True, [], False, "a later verdict and a compare that came back with no files: unknown does not cover"),
         (True, ["docs/DECISIONS.md"], True, "a later verdict, only a document changed"),
         (True, ["components/qareen/src/core/hb_evidence.c"], False, "a later verdict, a source changed in between"),
         (True, ["sdkconfig.t-deck"], False, "a later verdict, a board fragment changed in between"),
@@ -220,8 +220,16 @@ def covered_by_later(later_has_verdict, changed_paths):
     build compiles or reads differs between them.
 
     The paths are the compare API's file list between the two commits, so a change that was reverted in between shows up
-    here and the coverage is refused - ancestry alone would have called the reverted commit covered."""
-    return bool(later_has_verdict) and not needs_run(changed_paths)
+    here and the coverage is refused - ancestry alone would have called the reverted commit covered.
+
+    An EMPTY list is not "nothing changed": the compare API answers with no files for a status it cannot diff (identical,
+    behind, or a body the reader did not get), and reading that as "no device paths" covered a dropped commit that
+    certainly had device changes in it. On 2026-12-29 the gate called 7e7861c7 unjudged and the dispatcher, asking the
+    same question minutes later, found nothing missing - the only way that answer exists is a compare that came back
+    without its file list, because the diff between that commit and every later one contains
+    components/qareen/interfaces/hb_hal_host.c, which needs_run() calls a device path. So an empty list is "unknown",
+    and unknown does not cover."""
+    return bool(later_has_verdict) and bool(changed_paths) and not needs_run(changed_paths)
 
 
 def awaiting_this_run(sha, status, running):
@@ -253,7 +261,6 @@ def main(argv):
         return selftest()
     repo = os.environ.get("GITHUB_REPOSITORY", "nada2502ali/qareen")
     commits = 20
-    list_missing = False
     list_failed = False
     push_check = None
     i = 1
@@ -271,9 +278,13 @@ def main(argv):
             # more run through its tag. It is not an excuse: a commit that fails its own run stays failed.
             list_failed = True; i += 1
         elif argv[i] == "--list-missing":
-            # Q12: the dispatcher reads this list, so the answer to "which commits are unjudged" comes from
-            # this gate rather than from a second copy of its rules.
-            list_missing = True; i += 1
+            # Removed 2026-12-29: this flag and the gate's failing run asked the same question and gave different
+            # answers on the same push, so the dispatcher reads the failing run's own "missing <sha>" lines instead.
+            # Kept as a refusal rather than silently ignored, because a caller still passing it would otherwise get a
+            # verdict-shaped answer from a mode that no longer exists.
+            sys.stderr.write("check_verdicts: --list-missing is gone - read the 'check_verdicts: missing <sha>' lines "
+                             "from the failing run, which is the same list the gate fails on\n")
+            return 2
         elif argv[i] == "--repo" and i + 1 < len(argv):
             repo = argv[i + 1]; i += 2
         else:
@@ -382,14 +393,14 @@ def main(argv):
         for sha in failed:
             print(sha)
         return 0
-    if missing and list_missing:
-        for sha, why in missing:
-            print(sha)
-        return 0
     if missing:
         print("check_verdicts: %d of the last %d commit(s) on %s change what a device build compiles and have no "
               "device-build verdict:" % (len(missing), len(shas), repo))
         for sha, why in missing:
+            # One line per commit with the FULL sha, because the dispatcher reads this list rather than a second copy
+            # of it: the flag path and the gate path asked the same question and gave different answers on 2026-12-29,
+            # and the repair is that there is one answer, printed here, by the check that fails.
+            print("check_verdicts: missing %s %s" % (sha, why))
             print("  %s  %s" % (sha[:8], why))
         print("check_verdicts: a commit with no verdict is not a commit that passed - dispatch the gates workflow on "
               "that SHA, or fix why its run never concluded")
