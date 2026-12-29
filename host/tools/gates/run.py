@@ -226,7 +226,7 @@ def explain(name, cmd, rc, out, limit_ctx=30, limit_tail=40):
 
 
 def sweep_dir(here):
-    """The one sweep directory for a tree (Q879). Keyed by the tree, not the clock, so a re-run reads what the last run
+    """The one sweep directory for a tree (Q879, closed at e861c860). Keyed by the tree, not the clock, so a re-run reads what the last run
     measured instead of measuring again - which is what makes the resume file honest. Read-only for every reader."""
     return pathlib.Path("/tmp/hb-sweep-%s" % here.replace("+", "-"))
 
@@ -236,7 +236,7 @@ def unsilence(cmd):
 
     A gate writes "make -s sweep >/dev/null 2>&1 && check" to keep a passing run quiet, and the same line throws away
     the only reason a failing run has. Replacing the redirect rather than editing twenty Makefile lines means a gate
-    added tomorrow gets the reading without knowing this exists (Q878).
+    added tomorrow gets the reading without knowing this exists (Q878, closed at 9c48c57d).
     """
     return cmd.replace(">/dev/null 2>&1", "2>&1").replace(">/dev/null", "2>&1")
 
@@ -326,11 +326,11 @@ def main():
                   % (len(carried), resume, len({json.loads(l)["name"] for l in carried} & {n for n, _ in part}),
                      len(part)))
         print("gates: recording against tree %s in %s" % (here, resume))
-    # Q879: the sweep is a gate and the readers read its directory, so it runs before them whatever order the Makefile
+    # Q879, closed at e861c860: the sweep is a gate and the readers read its directory, so it runs before them whatever order the Makefile
     # declares - a reader first on a cold tree would say NOT RUN about a sweep that was about to happen.
     part = sorted(part, key=lambda nc: (nc[0] != "sweep",))
     green, failed, unrun = [], [], []
-    # Q878: a gate that silences its child and then fails leaves a verdict with no reading beside it, and the reading
+    # Q878, closed at 9c48c57d: a gate that silences its child and then fails leaves a verdict with no reading beside it, and the reading
     # is the only thing that says what to fix. Twice in one day a nine-gate group looked like nine defects when it was
     # one cause, and both times the cause was in a child whose output the gate had thrown away. The runner keeps it
     # instead of asking twenty gate lines to stop redirecting: every ">/dev/null" in a gate's command is replaced by

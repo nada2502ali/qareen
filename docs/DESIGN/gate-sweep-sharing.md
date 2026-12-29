@@ -1,6 +1,6 @@
 # One sweep per tree, read by every gate that reads frames
 
-Q879. Today's measurement: a full sweep at 540 frames takes 377 s on this box, and eight gates each render their own
+Q879 (closed at e861c860). Today's measurement: a full sweep at 540 frames takes 377 s on this box, and eight gates each render their own
 (`hidden-content`, `bands`, `frames`, `ui-copy`, `band-drawn`, `refusal-reason`, `sweep`, `wifi-found`). That is the
 better part of an hour of the set spent rendering the same 540 frames eight times, and it is also why a group of nine
 gates read as nine defects when the cause was one missing line: each gate failed on its own account for something the

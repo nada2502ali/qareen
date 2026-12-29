@@ -219,7 +219,7 @@ TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../co
 # Q804: the last gate compiles every suite with the warnings the CI compiler turns into errors, from one flag
 # list (host/tests/strict_flags.txt). Q801 and Q803 were both a suite calling a function no header declared:
 # gcc 11 warns, the CI compiler errors, so the suite built here and the host job was red there.
-# Q879: one sweep per tree. The runner exports HB_SWEEP_DIR, keyed by the tree; the sweep gate renders into it and
+# Q879, closed at e861c860: one sweep per tree. The runner exports HB_SWEEP_DIR, keyed by the tree; the sweep gate renders into it and
 # every gate that reads frames reads it instead of rendering its own. A reader that finds it missing says NOT RUN.
 GATES := \
   srcset="python3 check_srcset.py" \
