@@ -19,8 +19,13 @@ since".
 
 ## What the tree does not have, measured
 
-- **No socket, anywhere.** There is no `socket(`, no lwIP include, no `getaddrinfo`, no mDNS and no SSDP in
-  `components/`. Nothing reads the ARP table either. A5's measurement layer is not an extension of something present.
+- **No outbound connection, anywhere.** Measured again on 2026-12-31: there is no `socket(`, no `getaddrinfo`, no mDNS,
+  no SSDP and no ARP read in `components/`. This paragraph said "no socket, anywhere" and "no lwIP include", and both
+  halves are now wrong in a way worth keeping: `net/hb_web.c` includes `esp_http_server.h` and `net/hb_netmgr.c` includes
+  `esp_netif.h`, so the device image already links lwIP and a server runs on the management access point. What the tree
+  has never done is open a connection *outward* - every network path today is inbound, answered by a server the device
+  runs on a network it also runs. A5's socket is the first client socket in the tree; it is not the first network code,
+  and the dependency it needs is already in the image.
 - **No device baseline.** `hb_baseline.h` is RAM-only, holds networks rather than devices, and says of itself: "nothing
   in the tree calls it, so the baseline is a constant for the life of the boot". "1 new since Tuesday" cannot be said by
   a store that forgets at reset.
@@ -54,9 +59,17 @@ did not ask for.
 ## Plan, in the order the dependencies allow
 
 1. **The effect row**, as decided above: `HB_EFFECT_NET_PROBE` with the joined subnet as its target, in the gate's
-   authority and target tables, refused before a join.
+   authority and target tables, refused before a join. The refusal is a decision, not a silence: the gate writes its
+   refusal record like any other decision, the page names the reason it was refused (no join, or a scope that does not
+   cover the subnet the join produced), and the console's log line carries the same words. A probe that declines to run
+   and says nothing is indistinguishable from a probe that ran and found nothing, which is the state this page exists to
+   make impossible.
 2. **A socket layer behind the HAL**, not in an app: `hb_hal_net_*` with a connect, an ARP read and a resolver, each
-   behind the gate, so the host build can stub them and the device build is the only place a real socket exists.
+   behind the gate, so the host build can stub them and the device build is the only place a real socket exists. The host
+   answers from a fixture with three cases, and the suite proves each one: a connect the network refuses, a connect that
+   times out, and a port that answers. Those three are the whole vocabulary the page's sentence needs - "refused",
+   "no answer in N ms", and "answers on 554" - and a fixture that can only produce the third would let the first two
+   ship untested.
 3. **The device inventory**: address, vendor from `hb_oui`, hostname from DHCP or mDNS when it answers, and the four
    ports as a flag rather than a score. One row per device, ordered by address.
 4. **The baseline on the card**, with the boot id and the date in the record, so "new since" is a claim about a file the
@@ -85,3 +98,12 @@ Nothing ships from this document. It is the study, the plan and the critical rev
 here, and the socket layer, the inventory, the card baseline and the page follow it in that order. The tree says nothing
 about A5 today beyond the survey's own sentence, and this file exists so that the next commit is the answer to a
 question rather than the question.
+
+## What the page must say it cannot see, in the page's own words
+
+The coverage line is on every state, not only the empty one, because the states where it matters most are the ones with
+rows in them: "IPv4 local segment only - a device that never answers ARP is not listed, and an IPv6-only network is not
+seen at all." The DEGRADED state is the one the count exists for: the page prints how many requests it sent and how many
+answered, so "I asked forty times and nobody answered" and "there is nothing here" are different sentences. A guest VLAN
+or client isolation produces the first, and a page that showed the second would be the same class of claim this week has
+been closing everywhere else: a verdict the instrument did not earn.
