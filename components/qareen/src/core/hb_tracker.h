@@ -75,6 +75,3 @@ size_t hb_tracker_ingest(const hb_track_sighting_t *s, size_t n, uint32_t now_ms
 size_t hb_tracker_rows(hb_track_row_t *out, size_t max);
 
 const char *hb_tracker_family_name(hb_track_family_t f);
-
-/* What the alert means, in the page's own words: the advertisement, not the intent. */
-const char *hb_tracker_family_note(hb_track_family_t f);

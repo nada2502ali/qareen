@@ -19,6 +19,9 @@ REQUIRED = {
     "rogueap": ["twin"],
     # the storm counts new addresses in its window
     "storm": ["new"],
+    # A6: the alerting row and the two sentences that keep the claim honest - the advertisement, not the person, and
+    # the coverage line the page carries on every state
+    "tracker": ["ALERT", "signal strength, not position", "advertisements only"],
     # A5: a device row names the address it answered on; the two lines the page must carry whatever it finds are
     # there because they are what the page says it cannot see, and they only draw when the sweep has run
     "mynet": ["answers on", "no ARP read in this build", "silent devices not listed"],
@@ -35,6 +38,8 @@ BAND = {
     "storm": "40 new addresses",
     # the fixture answers three of the four addresses asked, and the band is composed from the counts the page read
     "mynet": "3 answered",
+    # the fixture's three sightings are 31 minutes apart with a 12 dB change, and the band carries both numbers
+    "tracker": "heard 3 times over 31 min",
 }
 
 

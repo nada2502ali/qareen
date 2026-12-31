@@ -944,6 +944,7 @@ const char *hb_rule_name(hb_rule_t r)
     case HB_RULE_STORM: return "many new addresses, local";
     case HB_RULE_STORM_DENSE: return "unusually dense airspace";
     case HB_RULE_OPEN_DOWNGRADE: return "known network now open";
+    case HB_RULE_TRACKER: return "tracker signature following";
     default: return "?";
     }
 }
@@ -978,6 +979,7 @@ const char *hb_rule_false_positives(hb_rule_t r)
     case HB_RULE_TWIN_BASELINE: return "a new access point added to the owner's own network";
     case HB_RULE_OPEN_DOWNGRADE: return "a legitimate change to open, a captive portal";
     case HB_RULE_TWIN_MANY_SSID: return "a probe-harvesting access point (KARMA/MANA)";
+    case HB_RULE_TRACKER: return "the owner's own tag in a bag, a neighbour's Tile through a wall, a shop's beacon, earbuds and watches advertising their vendor's identifier";
     default: return "";
     }
 }

@@ -343,6 +343,20 @@ for b in $BOARDS; do
           fail=$((fail+1))
         fi
         ;;
+      tracker)
+        # A6: the alerting state, from the fixture's own advertisements. The harness has no clock that runs for thirty
+        # minutes, so the app seeds the history the heuristic would have received under hb_hal_simulated() and the
+        # frame carries the SIM tag like every other fixture frame. The empty frame above stays: "nothing broadcasting
+        # a tracker signature" is a state the page must also get right.
+        HB_BOARD=$b HB_FAKE_BLE=tracker HB_FAKE_TRACKER=alert HB_CAPTURE=tracker HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-full.layout" ]; then
+          echo "FAIL $b app $a: the populated frame was not written"
+          fail=$((fail+1))
+        elif ! python3 check_populated.py "$a" "$BO/app-$a-full.layout"; then
+          echo "FAIL $b app $a: the populated frame is not populated"
+          fail=$((fail+1))
+        fi
+        ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
         if [ ! -e "$BO/app-$a-full.layout" ]; then

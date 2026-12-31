@@ -111,14 +111,3 @@ const char *hb_tracker_family_name(hb_track_family_t f)
     default:                        return "no tracker family";
     }
 }
-
-const char *hb_tracker_family_note(hb_track_family_t f)
-{
-    switch (f) {
-    case HB_TRACK_APPLE_FINDMY:     return "an Apple Find My payload";
-    case HB_TRACK_SAMSUNG_SMARTTAG: return "Samsung's SmartTag service";
-    case HB_TRACK_GOOGLE_FINDMY:    return "Google's Find My Device service";
-    case HB_TRACK_TILE:             return "Tile's service";
-    default:                        return "no tracker signature";
-    }
-}

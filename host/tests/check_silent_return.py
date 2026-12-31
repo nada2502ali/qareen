@@ -43,6 +43,11 @@ RETURN = re.compile(r"\breturn\s*;")
 # file, the stripped source line, why it is allowed to be silent. A site whose line is gone must be removed
 # from this list: a baseline that keeps entries nobody can find is a place findings retire into.
 BENIGN = [
+    # A6: the frame seed. Only the harness reaches it (hb_hal_simulated() is false on every board), nothing has
+    # happened when it returns, and a log line here would be the frame reporting on its own fixture.
+    ("components/qareen/src/apps/app_tracker.c",
+     "if (!hb_hal_simulated()) return;",
+     "the harness-only seed: a device never takes this path, and a return with nothing done has nothing to say"),
     # The seven the scan found on 2026-12-23, decided one at a time. Five are event filters on the object that owns the
     # press, one is a pointer to an object the redraw deleted, one is a redraw whose rebuild is the work, and one is a
     # refusal that draws its own sentence.

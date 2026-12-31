@@ -1919,6 +1919,16 @@ static const char *app_fixture(const char *id)
         return getenv("HB_WIFI_PRESS") ? getenv("HB_WIFI_PRESS") : "Scan,Results";
     }
     if (!strcmp(id, "ble")) { setenv("HB_FAKE_BLE", "1", 1); return NULL; }
+    /* A6: the tracker cases. The alert needs thirty minutes of sightings and the harness has no clock that runs that
+     * long, so the scene seeds the history the heuristic would have received and the page draws it; HB_FAKE_TRACKER
+     * carries which case, and the app reads it only under hb_hal_simulated(), so a device can never take that path. */
+    if (!strcmp(id, "tracker")) {
+        /* The sweep names the case it wants through the environment (tracker, once, other, refused); a bare
+         * `./render app tracker` gets the alerting one, which is the state the page exists to draw. */
+        if (!getenv("HB_FAKE_BLE")) setenv("HB_FAKE_BLE", "tracker", 1);
+        if (!getenv("HB_FAKE_TRACKER")) setenv("HB_FAKE_TRACKER", "alert", 1);
+        return NULL;
+    }
     if (!strcmp(id, "logs")) {
         hb_log_write(HB_LOG_INFO, "boot", "qareen 1.0.0 started on %s", "cardputer");
         hb_log_write(HB_LOG_INFO, "wifi", "scan started, 6 access points in range");

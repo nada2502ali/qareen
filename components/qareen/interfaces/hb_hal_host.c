@@ -142,7 +142,14 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
     return n;
 }
 bool hb_hal_ble_present(void) { return true; }
-hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; return HB_OK; }
+hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c)
+{
+    (void)t;
+    if (c) *c = 0;
+    /* A6: the refused case. A scan that cannot run must be a state the page draws, not an empty list. */
+    if (getenv("HB_FAKE_BLE") && !strcmp(getenv("HB_FAKE_BLE"), "refused")) return HB_ERR;
+    return HB_OK;
+}
 /* The same rule as the Wi-Fi fixture: the default host path has no radio and must show the true empty
  * state, so devices appear only when HB_FAKE_BLE is set. The names are chosen the way a real scan's are -
  * a keyboard, a pair of buds, a phone, a beacon with no name at all - because a list of tidy test names
@@ -150,6 +157,35 @@ hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; ret
 size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m)
 {
     if (!o || !m || !getenv("HB_FAKE_BLE")) return 0;
+    /* A6: the tracker cases. HB_FAKE_BLE=tracker puts a Find My payload in the air beside three ordinary advertisers,
+     * =once puts one there and nothing else, =other puts only advertisers with no tracker signature. The payloads are
+     * the bytes a real advertisement carries, so the classifier is exercised on what it will see rather than on a
+     * struct filled by hand. */
+    const char *mode = getenv("HB_FAKE_BLE");
+    if (!strcmp(mode, "tracker") || !strcmp(mode, "once") || !strcmp(mode, "other")) {
+        static const struct { const char *name; uint8_t addr[6]; int8_t rssi; uint8_t adv[7]; uint8_t advlen; } T[] = {
+            { "",              { 0x4A, 0x11, 0x02, 0x9A, 0x33, 0x01 }, -68, { 0x05, 0xFF, 0x4C, 0x00, 0x12, 0x19, 0x00 }, 6 },
+            { "HB-Keyboard",   { 0xC4, 0x7C, 0x8D, 0x11, 0x02, 0x9A }, -52, { 0x05, 0x09, 'K', 'E', 'Y', 'S', 0x00 }, 6 },
+            { "Aura-Buds-Pro", { 0x5C, 0xF3, 0x70, 0x8A, 0x44, 0x12 }, -61, { 0x05, 0xFF, 0x4C, 0x00, 0x10, 0x05, 0x00 }, 6 },
+            { "Pixel 8 Pro",   { 0x3C, 0x28, 0x6D, 0x00, 0xAF, 0x71 }, -70, { 0x05, 0x09, 'P', 'I', 'X', 'E', 'L' }, 6 },
+        };
+        size_t n = 0;
+        const bool trackers = strcmp(mode, "other") != 0;
+        const bool others = strcmp(mode, "once") != 0;
+        for (size_t i = 0; i < sizeof T / sizeof T[0] && n < m; i++) {
+            const bool is_tracker = i == 0;
+            if (is_tracker && !trackers) continue;
+            if (!is_tracker && !others) continue;
+            memset(&o[n], 0, sizeof o[n]);
+            snprintf(o[n].adv.name, sizeof o[n].adv.name, "%s", T[i].name);
+            hb_ble_adv_parse(T[i].adv, T[i].advlen, &o[n].adv);
+            snprintf(o[n].adv.name, sizeof o[n].adv.name, "%s", T[i].name);
+            memcpy(o[n].addr, T[i].addr, 6);
+            o[n].rssi = T[i].rssi;
+            n++;
+        }
+        return n;
+    }
     static const struct { const char *name; uint8_t addr[6]; int8_t rssi; } D[] = {
         { "HB-Keyboard",     { 0xC4, 0x7C, 0x8D, 0x11, 0x02, 0x9A }, -52 },
         { "Aura-Buds-Pro",   { 0x5C, 0xF3, 0x70, 0x8A, 0x44, 0x12 }, -61 },
