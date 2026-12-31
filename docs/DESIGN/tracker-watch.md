@@ -35,10 +35,11 @@ guarantee, and the screen says so.
   `0xFD5A`, no `0xFEAA`, no `0xFEED` and no occurrence of "tracker" in `components/` outside a comment in
   `app_defense.c` about dwell time. A6's classification cannot be written against today's struct; the capture is the
   first thing the unit changes.
-- **No advertiser is produced on the host at all.** `interfaces/hb_hal_host.c:145` sets `*c = 0` and returns `HB_OK`,
-  so every BLE frame in the record today is the absent state. There is no populated `app-ble` frame, which means A6's
-  populated frame cannot be borrowed from A5's pattern either: the fixture that emits tracker advertisements is part of
-  the unit, not a convenience.
+- **The host fixture produces advertisers with no advertisement in them.** `HB_FAKE_BLE=1` fills five rows through
+  `hb_hal_ble_results` - a keyboard, a pair of buds, a phone, a nameless beacon and a board - and `main_render.c:1921`
+  sets it for the `ble` scene, so `app-ble` does have a populated frame. What none of those rows carries is a payload:
+  the fixture fills a name, an address and an RSSI because those are the fields the struct has. A tracker row is
+  impossible from it, so the fixture's tracker case has to be built on the capture, not beside it.
 - **No rule for a BLE finding.** `hb_rule_t` in `hb_detect.h` is the 802.11 rule set: deauth, beacon, probe, the twin
   family (BSSID, security, baseline, many-SSID), the storm pair, and R5 open downgrade, ending at
   `HB_RULE_OPEN_DOWNGRADE` before `HB_RULE_COUNT`. A tracker is not one of those, and adding it to the Wi-Fi rule enum
