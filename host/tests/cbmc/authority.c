@@ -28,6 +28,10 @@ int main(void)
     in.scope_confirmed = true;
     in.token_covers = true;
     in.perms = 0xffffffffu;
+    /* The target is the second fact a probe needs, and this proof is about the authority: the address is named here
+     * so that a refusal below is the authority's. A4 asserts the other half on its own, so naming it here cannot hide
+     * an effect that stopped needing the address it acts on. */
+    in.target_named = true;
 
     /* The ordering: the register comes first, whatever authority is offered. */
     if (refused_by_register) {
@@ -64,6 +68,17 @@ int main(void)
         in.authority = HB_AUTH_SCOPE_TOKEN;
         __CPROVER_assert(hb_gate_eval(e, &in) == HB_GATE_ALLOW,
                          "A3 an accepted authority on an unrefused effect allows");
+    }
+
+    /* A4: the target is not the authority's business. A probe acts on another host, so with a token that covers and
+     * no address named the gate refuses the target, and says so with a decision of its own - not as an authority
+     * refusal, which would send a reader to the token, and not as an allow, which would be a probe of nothing. */
+    if (!refused_by_register && (accepted & HB_AUTH_SCOPE_TOKEN) && hb_gate_effect_needs_target(e)) {
+        in.authority = HB_AUTH_SCOPE_TOKEN;
+        in.target_named = false;
+        __CPROVER_assert(hb_gate_eval(e, &in) == HB_GATE_REFUSED_NO_TARGET,
+                         "A4 an effect that needs a target refuses when none is named");
+        in.target_named = true;
     }
     return 0;
 }

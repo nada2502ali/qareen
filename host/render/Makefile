@@ -359,7 +359,7 @@ GATES := \
   frame-baseline="git -C ../.. diff --quiet -- host/render/frames.sha256 || { echo 'frame-baseline: frames.sha256 in this working copy differs from the committed one - someone adopted a baseline and did not commit it, or a frame changed; review the diff and commit it'; false; }" \
   frames="test -d ${HB_SWEEP_DIR} || { echo 'frames: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; QAREEN_ROOT=../.. python3 ../tests/check_frames.py ${HB_SWEEP_DIR}/t-deck" \
   applayer="$(MAKE) -s render render-crypto >/dev/null 2>&1 && $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1 && QAREEN_ROOT=../.. python3 ../tests/check_applayer.py" \
-  cbmc="QAREEN_ROOT=../.. python3 ../tests/check_cbmc.py" \
+  cbmc="bash cbmc_proofs.sh" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
   ui-copy="test -d ${HB_SWEEP_DIR} || { echo 'ui-copy: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; HB_OUT_DIR=${HB_SWEEP_DIR} python3 ../tests/check_ui_copy.py" \
   band-drawn="test -d ${HB_SWEEP_DIR} || { echo 'band-drawn: NOT RUN - the sweep did not run, so there are no frames to read (Q879)'; exit 2; }; python3 ../tests/check_band_drawn.py ${HB_SWEEP_DIR}" \
@@ -734,7 +734,15 @@ bootanim-check: render
 frames-accept:
 	@$(MAKE) -s sweep HB_ACCEPT=1
 
-sweep: render warn radio pin
+# The mynet frame is rendered with a token the device's own verifier accepts, and the mint that writes it is
+# gitignored: on a clean checkout the sweep found no mint, the page drew a refusal where the frame is about the
+# answer, and the scope line it logged made the render exit 6. It was green here only because an earlier applayer
+# run had left the binary behind, and red in CI, which is the same defect the other way round. The sweep builds
+# what it runs.
+token-mint:
+	@$(MAKE) --no-print-directory -C ../tests token-mint
+
+sweep: render warn radio pin token-mint
 	@./sweep.sh
 
 clean:
