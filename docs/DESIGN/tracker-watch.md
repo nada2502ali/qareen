@@ -74,10 +74,13 @@ is a fact in the chain rather than a sentence the page composed. That rule is a 
    `store_dev` already applies to the name (the element ends inside the advertisement, and the copy is clamped to what
    is left of it). An advertisement is attacker-controlled, so every length is checked before it is used, and the parse
    has a fixed bound so a hostile advertisement cannot make the work unbounded.
-2. **The signature table.** Four families, each a match on the fields above, each with its own confidence: company ID
-   with the Find My payload type is High, a vendor service UUID is High, a bare company ID is Medium. The table lives
-   beside the detector, not in the app, and its rows are the four the survey names. Nothing is inferred from an address
-   prefix, because a tracker's address rotates by design.
+2. **The signature table.** Four families, each a match on what identifies it: Apple's company identifier *with* the
+   Find My payload type 0x12, SmartTag's 0xFD5A, Google's 0xFEAA, Tile's 0xFEED/0xFEEC. The table lives beside the
+   detector, not in the app, and its rows are the four the survey names. Nothing is inferred from an address prefix,
+   because a tracker's address rotates by design. This step first said "a bare company ID is Medium", and the code
+   does not do that: an iPhone advertises Apple's identifier with type 0x10 and a Samsung phone advertises Samsung's,
+   so a bare identifier classifies as no family at all. A confidence tier that fires on every phone in the room is a
+   false positive with a label on it.
 3. **The history.** A small table in RAM, one row per signature seen in this screen's life: first seen, last seen,
    detections, strongest and weakest RSSI, and the address each sighting carried. A tracker that rotates its address
    is matched on its signature, not on the address, and the row says how many addresses the signature arrived under.
