@@ -117,10 +117,23 @@ is a fact in the chain rather than a sentence the page composed. That rule is a 
 
 ## What ships, and what this document is not
 
-Nothing ships from this document. It is the study, the plan and the critical review, measured against the tree at
-a5b24851; the capture, the table, the history, the heuristic, the fixture and the page follow it in that order, and each
-lands with the case that goes red without it. The one thing this document decides that the code does not yet show is
-that A6 adds no effect: the scan is a passive receive, and the only record it writes is the finding.
+Everything above landed, in the order it set: `hb_ble_adv.c` (the advertisement parsed once, in core, with the bound
+proven red by deleting it), `hb_tracker.c` (the four families, the RAM history, and the condition, each of its three
+numbers proven red on its own), `app_tracker.c` (the page, `HB_RULE_TRACKER` with its false positives named, and the
+finding written on the scan that crosses the condition), the fixture's cases and the frames. The decision held: A6
+adds no effect, the scan is `HB_EFFECT_RADIO_RX`, and the only record it writes is the finding.
+
+What the frames show, read as pixels: the quiet state is QUIET, "heard 0 advertiser(s), 0 with a tracker signature - a
+claim about this scan, not the room"; the alerting state is ALERT, "heard 3 times over 31 min, signal -80 to -68 dBm -
+signal strength, not position", with a "Find My tag" row marked ALERT and the condition and coverage rows under it.
+
+What is reachable but has no frame of its own yet: `HB_FAKE_BLE=once` (a tracker heard once, no alert) and
+`HB_FAKE_BLE=refused` (the scan refused). Both are states the page draws; neither is in the record. The study's
+remaining honest gap is that: a state a page can reach and the record does not show is the next frame to take, not a
+finished one.
+
+This document is still the study and the plan; what it decided is now what the tree does, and the paragraph above is
+where it says so.
 
 ## What the page must say it cannot see, in the page's own words
 
