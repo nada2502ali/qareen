@@ -1923,10 +1923,11 @@ static const char *app_fixture(const char *id)
      * long, so the scene seeds the history the heuristic would have received and the page draws it; HB_FAKE_TRACKER
      * carries which case, and the app reads it only under hb_hal_simulated(), so a device can never take that path. */
     if (!strcmp(id, "tracker")) {
-        /* The sweep names the case it wants through the environment (tracker, once, other, refused); a bare
-         * `./render app tracker` gets the alerting one, which is the state the page exists to draw. */
-        if (!getenv("HB_FAKE_BLE")) setenv("HB_FAKE_BLE", "tracker", 1);
-        if (!getenv("HB_FAKE_TRACKER")) setenv("HB_FAKE_TRACKER", "alert", 1);
+        /* Nothing is set here on purpose. A bare `./render app tracker` is the quiet state - the scan runs, the
+         * fixture has nothing in the air, and the page has to get "nothing broadcasting a tracker signature" right -
+         * and the sweep's populated case names the alerting one through the environment. The first version set the
+         * alert here, and the record ended up with two alert frames and no quiet one, which is the state the study
+         * says the page must also get right. */
         return NULL;
     }
     if (!strcmp(id, "logs")) {
