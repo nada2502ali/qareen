@@ -4835,3 +4835,36 @@ does not help: the stale commit is in the header the binary compiles, not in the
 **Why it is a rule and not a note.** It cost two sets in one day, and both times the failure read like a copy defect - one
 frame record naming a commit two back - rather than like a build-order problem. A note in a report would be read once; a
 rule is what the next run of the set consults.
+
+## 2026-12-31: a green from an artifact the sweep did not build is not a green
+
+**Rule.** A gate may only read what it built. The mynet populated frame is rendered with a token minted by
+`host/tests/hb-token-mint`, which is gitignored, and the `sweep` target did not build it. On a clean checkout the mint
+call failed, the token path did not exist, the install logged `scope: token file not found`, the page drew a refusal
+where the frame is about the answer, and the render exited 6 on the line it logged. The set was green here and red in
+CI on the same commit, because an earlier `applayer` run had left the binary in the tree.
+
+**Fix.** `sweep` depends on `token-mint`. The case that proves it: delete `host/tests/hb-token-mint` and run
+`make sweep` - before, the mynet frames fail; after, the sweep builds the mint it runs and all 600 frames pass.
+
+**Why it is a rule.** The same class as the device-build ordering lesson above: the instrument had state of its own, and
+the state was the thing it measured. Any gate that reads a gitignored binary, a scratch directory, a cache or a
+generated header carries this debt until its target builds it. A local green is worth nothing until the same tree has
+been read with the artifact removed.
+
+## 2026-12-31: a gate that counts harnesses has not run a proof
+
+**Rule.** The local `cbmc` gate ran `check_cbmc.py`, which counts harnesses and asserts that each step declares its
+bound, and never ran a proof. The proofs lived only in CI's own job. A5 added an effect that needs a target and the
+authority proof's A3 assertion went red on the runner - `[main.assertion.6] line 65 A3 an accepted authority on an
+unrefused effect allows: FAILURE` - while the local set read `cbmc green` on the same tree.
+
+**Fix.** The gate runs `host/tests/cbmc/run.sh` as well, through `host/render/cbmc_proofs.sh`, and exits 2 with the
+reason when there is no `cbmc` on PATH, which the set reads as UNRUN and not as a pass. The wrapper sits beside the gate
+rather than in `host/tests` because `check_gate_coverage` reads a gate's script from `host/render`; wrapping the checker
+in a script the coverage gate cannot see made `check_cbmc.py` "in no gate and not in the baseline", which is that
+checker doing its job.
+
+**Why it is a rule.** A checker that verifies the shape of an instrument is not the instrument. The set now reads what CI
+reads, and the two reds that prompted this - one proof, one artifact - were both invisible to a local set that had been
+trusted.
