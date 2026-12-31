@@ -275,6 +275,31 @@ hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
 hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel);
 uint8_t hb_hal_wifi_channel(void);   /* 0 until a holder sets one */
 
+// --- net ---------------------------------------------------------------------
+/* A5: one probe of one host on the network this device joined. The answer is the measurement rather than a bool: a
+ * connect the host refused, a connect that timed out and a port that answers are three different sentences on the
+ * page, and a bool would collapse the first two into "no" - which is the state this page exists to keep apart.
+ *
+ * The gate is asked inside this call, with the target as an address, so an app added later cannot probe a host
+ * without naming it. There is no call here that probes a network the device has not joined: the caller has no address
+ * to pass, and a probe with no target is refused by the gate rather than guessed at. */
+typedef enum {
+    HB_NET_REFUSED = 0,     /* the host answered and refused the connect */
+    HB_NET_TIMEOUT,         /* nothing answered inside the window the caller named */
+    HB_NET_OPEN,            /* the port accepted a connection */
+    HB_NET_GATE_REFUSED,    /* the gate refused: no scope covers the target, or no target at all */
+    HB_NET_RATE_LIMITED,    /* the caller is probing faster than the stated rate */
+} hb_net_answer_t;
+const char *hb_net_answer_name(hb_net_answer_t a);
+/* The rate, in milliseconds between probes, is a number in the code and on the page: a device that quietly walks a /24
+ * every few seconds is doing something the person holding it did not ask for. */
+#define HB_NET_PROBE_MIN_GAP_MS 40u
+hb_net_answer_t hb_hal_net_probe(const char *ip, uint16_t port, uint32_t timeout_ms);
+/* Why the last probe was refused by the gate, in the gate's own words. A page that says "the gate refused" without
+ * saying which decision is a page that sends its reader to the wrong screen: no scope, an image the manifest disowns
+ * and a target the token does not cover are three different repairs. */
+const char *hb_hal_net_last_refusal(void);
+
 // --- ble ---------------------------------------------------------------------
 bool hb_hal_ble_present(void);
 hb_result_t hb_hal_ble_scan(uint32_t ms, size_t *count);

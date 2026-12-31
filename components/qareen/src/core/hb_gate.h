@@ -58,6 +58,7 @@ typedef enum {
     X(CARD_WRITE,    HB_AUTH_PRESENCE | HB_AUTH_MANAGEMENT_TOKEN)      \
     X(CARD_READ,     HB_AUTH_MANAGEMENT_TOKEN)                          \
     X(CARD_LIST,     HB_AUTH_MANAGEMENT_TOKEN)                          \
+    X(NET_PROBE,     HB_AUTH_SCOPE_TOKEN)                               \
     X(IR_TX,         HB_AUTH_SCOPE_TOKEN)                               \
     X(ERASE,         HB_AUTH_SCOPE_TOKEN)                               \
     X(DEAUTH,        HB_AUTH_NONE)                                      \
@@ -125,6 +126,10 @@ typedef enum {
      * they were answered with the permission decision - whose sentence sends the operator to a screen that cannot
      * help them. Appended, so no existing decision changes value. */
     HB_GATE_REFUSED_PROGRAM,
+    /* A5: the effect acts on a host and the caller named none. Its own value because it is a different fact from
+     * "no scope": a scope may be installed and valid, and the call is still unanswerable because there is no
+     * target to judge it against. The probe's page says this in words rather than showing an empty list. */
+    HB_GATE_REFUSED_NO_TARGET,
 } hb_gate_decision_t;
 
 typedef struct {
@@ -207,7 +212,8 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
     X(WIFI_JOIN,     false)                                             \
     X(WIFI_AP,       false)                                             \
     X(CARD_READ,     false)                                             \
-    X(CARD_LIST,     false)
+    X(CARD_LIST,     false)                                             \
+    X(NET_PROBE,     true)
 
 /* Total on purpose: one row per effect, counted and asserted against the enum, so an effect added to the enum
  * without a decision here does not compile. The list is what the coupling in host/tests/test_gate.c reads, and a
@@ -296,6 +302,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_WIFI_AP:       return "wifi access point";
     case HB_EFFECT_CARD_READ:     return "card read";
     case HB_EFFECT_CARD_LIST:     return "card listing";
+    case HB_EFFECT_NET_PROBE:     return "network probe";
     default:                    return "?";
     }
 }
@@ -326,6 +333,7 @@ static inline const char *hb_gate_effect_key(hb_effect_t e)
     case HB_EFFECT_WIFI_AP:       return "wifi_ap";
     case HB_EFFECT_CARD_READ:     return "card_read";
     case HB_EFFECT_CARD_LIST:     return "card_list";
+    case HB_EFFECT_NET_PROBE:     return "net_probe";
     default:                    return "unknown";
     }
 }
@@ -347,6 +355,7 @@ static inline const char *hb_gate_decision_short(hb_gate_decision_t d)
     case HB_GATE_REFUSED_AUTHORITY: return "wrong authority";
     case HB_GATE_REFUSED_UNRECORDED: return "not recorded";
     case HB_GATE_REFUSED_PROGRAM:   return "bad effect id";
+    case HB_GATE_REFUSED_NO_TARGET: return "no target";
     default:                       return "refused";
     }
 }
@@ -365,6 +374,7 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_REFUSED_AUTHORITY: return "refused: this effect does not accept that authority";
     case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
     case HB_GATE_REFUSED_PROGRAM:  return "refused: this build has no such effect - a programming error, not a permission";
+    case HB_GATE_REFUSED_NO_TARGET: return "refused: this action names a host and none was named";
     default:                       return "refused";
     }
 }
@@ -442,6 +452,11 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
          * key either, so the capability bits below are still applied to it. */
         if (in->authority == HB_AUTH_PRESENCE && !in->presence) return HB_GATE_REFUSED_AUTHORITY;
     }
+
+    /* A5: an effect that acts on a host and was given no host is refused here, before any authority is weighed.
+     * The target is not a convenience: a probe with none has nothing to judge against a scope, and answering it
+     * with the scope's refusal would put "no scope" in the record about a device whose scope is fine. */
+    if (hb_gate_effect_needs_target(e) && !in->target_named) return HB_GATE_REFUSED_NO_TARGET;
 
     /* Q353 closed: the management token is the operator's own credential, presented to the device and checked
      * where it is presented (the web handler compares it in constant time against the value the device

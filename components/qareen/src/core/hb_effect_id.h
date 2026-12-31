@@ -80,5 +80,10 @@ typedef enum hb_effect_e {
      * /status is device state - board, versions, uptime, heap, claim counts - with no capture name and no count of
      * them anywhere in its body. */
     HB_EFFECT_CARD_LIST,
+    /* A5: one connect to one host on the network this device joined. Its own class, because it acts on a host that
+     * exists - unlike RADIO_RX, which names no target because listening acts on nothing - and because folding it into
+     * WIFI_JOIN would make the record say "joined" about a probe. The target is the address the caller names, which
+     * the app reads from the subnet the join produced rather than from anything typed. */
+    HB_EFFECT_NET_PROBE,
     HB_EFFECT__COUNT
 } hb_effect_t;

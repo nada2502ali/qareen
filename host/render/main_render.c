@@ -2525,6 +2525,11 @@ static bool install_scope_token(const char *path)
 {
     const hb_result_t r = hb_scope_install_token_file(path);
     printf("token|%s|file=%s\n", r == HB_OK ? "installed" : hb_scope_last_refusal(), path);
+    /* The install writes the scope line the device writes when an operator loads a token. It is setup, not the page:
+     * the ring is cleared here, before the app runs, so a frame is judged on the lines the page itself logs. The
+     * product's own "app started" line comes after this and is untouched, and a page that logs a scope line of its
+     * own still fails the gate - this clears the harness's, once, at the moment it writes it. */
+    if (r == HB_OK) hb_log_clear();
     return r == HB_OK;
 }
 
@@ -3858,6 +3863,10 @@ int main(int argc, char **argv)
          * actions can be pressed in a frame without a scene apiece, and a page whose rows are not pressable says so
          * instead of rendering the state before the press and reading as the state after it. */
         const char *press = getenv("HB_PRESS_ROW") ? getenv("HB_PRESS_ROW") : app_fixture(argv[2]);
+        /* A5: a page whose effect the gate must allow needs a scope before it opens, and the token door is the one the
+         * appcall path already uses. Without it every frame of a gated page is the refused one, which is a state the
+         * page must also draw - but it is not the only one it has to get right. */
+        if (getenv("HB_SCOPE_TOKEN")) install_scope_token(getenv("HB_SCOPE_TOKEN"));
         hb_ui_open_app(argv[2]);
         settle(400);
         if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);

@@ -97,6 +97,7 @@ static void test_q417_zero_target(void)
             { HB_EFFECT_WIFI_AP,      false },  // the network this device runs, named by its own settings
             { HB_EFFECT_CARD_READ,    false },  // a capture leaving this device's card; the management token guards it
             { HB_EFFECT_CARD_LIST,    false },  // the inventory of this device's card; the same token guards it
+            { HB_EFFECT_NET_PROBE,    true  },  // a connect to a host on the joined network: it acts on something
         };
         const unsigned n = (unsigned)(sizeof rows / sizeof rows[0]);
         checks++;
@@ -147,11 +148,25 @@ static void test_q417_zero_target(void)
         checks++;
         if (network == 0) { failures++; printf("FAIL Q417 nothing is classified network-bearing\n"); }
         checks++;
-        if (unreachable != network) {
+        /* A5: HB_EFFECT_NET_PROBE is the first allowed effect that needs a target, so the no-target row now has a
+         * subject through the real call site. The count of register-refused ones is allowed to be one short of the
+         * total exactly when that shortfall is the probe, and the probe's own case is measured below - the row this
+         * check was protecting against going dead now has a test that reaches it. */
+        const int probe_needs_target = hb_gate_effect_needs_target(HB_EFFECT_NET_PROBE) ? 1 : 0;
+        if (unreachable + probe_needs_target != network) {
             failures++;
-            printf("FAIL a closed finding %d of %d effects that need a target are not register-refused, so a "
-                   "target-less call can reach the gate and the no-target row has to come back with a "
-                   "test that reaches it\n", network - unreachable, network);
+            printf("FAIL a closed finding %d of %d effects that need a target are not register-refused and are not "
+                   "the probe, so a target-less call can reach the gate and the no-target row has to come back with a "
+                   "test that reaches it\n", network - unreachable - probe_needs_target, network);
+        }
+        checks++;
+        {
+            hb_gate_inputs_t t = full();
+            t.target_named = false;
+            if (hb_gate_eval(HB_EFFECT_NET_PROBE, &t) == HB_GATE_ALLOW) {
+                failures++; printf("FAIL a probe with no target was allowed: the target is the joined subnet, and "
+                                   "a probe that names none is the one call this row exists to refuse\n");
+            }
         }
     }
 }

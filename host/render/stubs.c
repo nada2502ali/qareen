@@ -552,12 +552,21 @@ hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8
     return HB_ERR_NO_HW;
 }
 hb_result_t hb_netmgr_forget(void) { return HB_OK; }
-bool hb_netmgr_joined(void)
+/* A5: HB_FAKE_JOINED is the fixture that makes "joined" a state the harness can draw. It carries the address, because
+ * the page sweeps the /24 around it and a joined board with no address is a different state ("joined, but this build
+ * has no address to sweep from"). "1" alone is kept for the older scenes that only asked whether a join had happened. */
+static const char *fake_join(void)
 {
     const char *j = getenv("HB_FAKE_JOINED");
-    return j && j[0] == '1';
+    return (j && j[0] && strcmp(j, "0") != 0) ? j : NULL;
 }
-const char *hb_netmgr_ip(void) { return "--"; }
+bool hb_netmgr_joined(void) { return fake_join() != NULL; }
+const char *hb_netmgr_ip(void)
+{
+    const char *j = fake_join();
+    if (!j) return "--";
+    return strcmp(j, "1") == 0 ? "192.168.1.37" : j;
+}
 
 // The device half of the boot check reads the card. The harness has no card, so
 // it reports the state a board flashed from source would have, and the recovery

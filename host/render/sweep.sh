@@ -80,6 +80,7 @@ fi
 # Q300: the frames a board is expected to write come from the renderer's own tables, not from a constant in this
 # script. A scene deleted from the table used to take its frame with it and leave "220 frames, 0 failed".
 APPS=$(printf '%s ' $APPS_RAW)
+MYNET_TOK=""   # A5: minted once per sweep, used by the populated mynet frame on every board
 SCENES=$(printf '%s ' $SCENES_RAW)
 # Q300: the table is what renders; this is what the product must render. The two are compared, so a scene cannot
 # leave the tree by being deleted from the table - that is a deliberate act, and it shows up here in the same diff.
@@ -317,6 +318,31 @@ for b in $BOARDS; do
     # empty frames above stay, because an empty airspace is a state the page must also get right. A populated frame
     # that comes back empty is a failure, not a picture: the words below are the page's own, read from the frame.
     case "$a" in
+      mynet)
+        # A5: the joined state, with a fixture answering every address on one port, so the page draws its device rows
+        # and the count that says how many answered. The DEGRADED frame above stays: not being joined is a state the
+        # page must also get right, and it is the one the launcher reaches on a device that has never joined.
+        #
+        # The gate is not weakened for this frame. A probe is an effect that acts on a host, so it needs a scope that
+        # covers the target, and the harness mints one the device's own verifier accepts: hb-token-mint writes a token
+        # whose CIDR is 192.0.2.0/24, minted as a session cap because the harness has no trusted clock and an expiry
+        # cannot be checked without one, so the fixture joins that network and the address the page sweeps is inside the
+        # authority it was given. A fixture that joined any other network would draw a refused page - correctly.
+        if [ -z "$MYNET_TOK" ]; then
+          MYNET_TOK=$(mktemp)
+          ../tests/hb-token-mint ../tests/fixtures/test-only-manifest-signing.key.pem "$MYNET_TOK" 40000 60 3600 >/dev/null 2>&1 \
+            || { echo "FAIL: cannot mint the probe token, so the populated mynet frame would draw a refusal"; fail=$((fail+1)); MYNET_TOK=/nonexistent; }
+        fi
+        HB_BOARD=$b HB_FAKE_APS=1 HB_FAKE_JOINED=192.0.2.37 HB_FAKE_NET=open HB_CAPTURE=mynet \
+          HB_SCOPE_TOKEN="$MYNET_TOK" HB_OUT_DIR="$BO" ./render-crypto app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-full.layout" ]; then
+          echo "FAIL $b app $a: the populated frame was not written"
+          fail=$((fail+1))
+        elif ! python3 check_populated.py "$a" "$BO/app-$a-full.layout"; then
+          echo "FAIL $b app $a: the populated frame is not populated"
+          fail=$((fail+1))
+        fi
+        ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
         if [ ! -e "$BO/app-$a-full.layout" ]; then

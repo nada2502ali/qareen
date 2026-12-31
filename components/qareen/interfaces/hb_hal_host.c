@@ -2,6 +2,7 @@
 // It is compiled out of the device firmware entirely.
 #ifdef HB_HOST_BUILD
 #include "hb_hal.h"
+#include "../src/core/hb_gate.h"
 #include "../src/core/hb_region.h"
 #include "hb_board_profile.h"
 #include "hb_pn532.h"

@@ -19,6 +19,9 @@ REQUIRED = {
     "rogueap": ["twin"],
     # the storm counts new addresses in its window
     "storm": ["new"],
+    # A5: a device row names the address it answered on; the two lines the page must carry whatever it finds are
+    # there because they are what the page says it cannot see, and they only draw when the sweep has run
+    "mynet": ["answers on", "no ARP read in this build", "silent devices not listed"],
 }
 
 
@@ -30,6 +33,8 @@ BAND = {
     "deauth": "listening on",
     "rogueap": "home seen from",
     "storm": "40 new addresses",
+    # the fixture answers three of the four addresses asked, and the band is composed from the counts the page read
+    "mynet": "3 answered",
 }
 
 
