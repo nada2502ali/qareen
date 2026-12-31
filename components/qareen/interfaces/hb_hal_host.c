@@ -161,7 +161,7 @@ size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m)
     if (n > m) n = m;
     for (size_t i = 0; i < n; i++) {
         memset(&o[i], 0, sizeof o[i]);
-        snprintf(o[i].name, sizeof o[i].name, "%s", D[i].name);
+        snprintf(o[i].adv.name, sizeof o[i].adv.name, "%s", D[i].name);
         memcpy(o[i].addr, D[i].addr, 6);
         o[i].rssi = D[i].rssi;
     }

@@ -3,6 +3,7 @@
 #include "hb_effect_id.h"
 #include "hb_board_profile.h"
 #include "hb_ir.h"   /* the IR target and detector the HAL carries */
+#include "hb_ble_adv.h"   /* A6: the advertisement fields a BLE scan hands on */
 
 // Hardware Abstraction Layer. Application and UI code never touch a driver
 // directly; every capability is behind these calls, and every call is allowed
@@ -82,7 +83,9 @@ typedef struct {
     uint8_t auth;
     uint8_t bssid[6];
 } hb_wifi_ap_t;
-typedef struct { char name[24]; uint8_t addr[6]; int8_t rssi; uint8_t addr_type; } hb_ble_dev_t;
+/* A6: the advertisement is parsed in core (hb_ble_adv.h) rather than here, so the same bytes are read the same way
+ * on a device and in a host test. The HAL carries the result beside the address and the signal it measured. */
+typedef struct { hb_ble_adv_t adv; uint8_t addr[6]; int8_t rssi; uint8_t addr_type; } hb_ble_dev_t;
 
 // --- lifecycle / board -------------------------------------------------------
 void hb_hal_init(void);

@@ -207,7 +207,7 @@ static void page_fill(void)
         snprintf(det, sizeof det, "ADVERTISING - %02X:%02X", d[i].addr[0], d[i].addr[1]);
         snprintf(val, sizeof val, "%d dBm", (int)d[i].rssi);
         const uint32_t col = d[i].rssi > -60 ? HB_C_OK : d[i].rssi > -75 ? HB_C_WARN : HB_C_DANGER;
-        hb_sheet_row_static(body, d[i].name[0] ? d[i].name : "unknown device", det, val, col, false);
+        hb_sheet_row_static(body, d[i].adv.name[0] ? d[i].adv.name : "unknown device", det, val, col, false);
     }
     /* A scan that found nothing says so where the rows would be, in the same words the app used before this page
      * existed, rather than leaving an empty box that reads as a list still loading. */

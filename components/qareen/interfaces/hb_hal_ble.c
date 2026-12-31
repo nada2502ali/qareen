@@ -21,36 +21,19 @@ static void store_dev(const uint8_t *addr, uint8_t type, int8_t rssi, const uint
     for (size_t i = 0; i < s_ndev; i++)
         if (memcmp(s_devs[i].addr, addr, 6) == 0) {
             s_devs[i].rssi = rssi;
+            /* A6: the advertisement is parsed again rather than kept from the first sighting, because the two kinds
+             * differ - an advertisement carries the service UUIDs and the manufacturer data, a scan response carries
+             * the name - and keeping the first would make the fields depend on which arrived first. */
+            hb_ble_adv_parse(data, len, &s_devs[i].adv);
             return;
         }
     hb_ble_dev_t *d = &s_devs[s_ndev++];
     memcpy(d->addr, addr, 6);
     d->addr_type = type;
     d->rssi = rssi;
-    d->name[0] = 0;
-    /* An advertisement is attacker-controlled: any device in radio range writes
-     * these bytes, and the length fields in them are whatever it says. The loop
-     * condition only proves i and i+1 are inside len, so an element declaring
-     * flen = 200 inside a 31-byte advertisement used to copy 175 bytes of the
-     * NimBLE buffer that follows it into the name on screen (Q08).
-     * Two bounds: the element has to end inside the advertisement, and the copy
-     * is clamped to what is left of it. The walk index is a size_t for the same
-     * reason - a uint8_t i wraps when flen is large and the loop never ends. */
-    for (size_t i = 0; i + 1 < len;) {
-        const uint8_t flen = data[i];
-        if (flen == 0) break;
-        if (i + (size_t)flen + 1 > len) break;   // the element runs past the end
-        const uint8_t ftype = data[i + 1];
-        if ((ftype == 0x08 || ftype == 0x09) && flen > 1) {
-            size_t n = (size_t)flen - 1;
-            const size_t room = len - (i + 2);
-            if (n > room) n = room;
-            if (n > sizeof(d->name) - 1) n = sizeof(d->name) - 1;
-            memcpy(d->name, &data[i + 2], n);
-            d->name[n] = 0;
-        }
-        i += (size_t)flen + 1;
-    }
+    /* A6: the advertisement is parsed in core, under the same bounds this function used to apply inline. The name
+     * is one of the fields it fills; the company identifier, the service UUIDs and Apple's type octet are the others. */
+    hb_ble_adv_parse(data, len, &d->adv);
 }
 
 static int disc_cb(struct ble_gap_event *event, void *arg)
