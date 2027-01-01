@@ -70,4 +70,24 @@ export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/qareen_deploy -o IdentitiesOnly=yes -o
 # tracked, so hardcoding it put the name in the tree and left check_protected red from the day this script landed.
 url=$(git -C "$root" config --get qareen.pushurl)
 [ -n "$url" ] || { echo "no push url: git config qareen.pushurl <url>" >&2; exit 1; }
+# D155 on the path that actually opens. .githooks/pre-push carries the same check and its selftest passes, but this
+# environment sets core.hooksPath to /dev/null (docs/GATES.md records it), so a push made here - and the raw `git push`
+# beside it - is the one door with no check on it. On 2027-01-01 at 21:54:44 two device-changing commits went to main in
+# one push: one run, for the head, the commit under it judged by nothing, and the verdicts gate red on main until the
+# dispatcher repaired it at 22:14. The classification is check_verdicts.py's own needs_run(), through --push-check, so
+# this script and the gate cannot drift.
+remote_main=$(git -C "$root" ls-remote "$url" refs/heads/main | cut -f1)
+if [ -z "$remote_main" ]; then
+    echo "push: refused - the remote's main could not be read, so the commits this push carries cannot be classified."
+    exit 1
+fi
+head=$(git -C "$root" rev-parse HEAD)
+if [ "$remote_main" != "$head" ]; then
+    if ! ( cd "$root" && python3 host/tests/check_verdicts.py --push-check "$remote_main" "$head" ); then
+        echo "push: refused - this range carries more than one device-changing commit, and a push creates one run, for"
+        echo "push: refused - its head. The commits named above would be judged by nothing until the dispatcher repairs"
+        echo "push: refused - them, at the cost of a red run on main. Push them one at a time, in order."
+        exit 1
+    fi
+fi
 git -C "$root" push "$url" HEAD:main
