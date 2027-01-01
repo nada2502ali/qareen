@@ -4884,3 +4884,32 @@ only reason this is a rule and not a row; the day was.
 the run: `tools wake_schedule create` with the tree, the resume file if a set was interrupted, and the next step, in
 the same turn as the report. A run that ends with nothing open sets nothing; a run that ends with anything open always
 leaves a wake behind it, so the silence this cost a day cannot happen quietly.
+
+## 2027-01-02: a rule enforced by a mechanism that never runs is not a rule
+
+**Rule.** D155 - one push per device-changing commit - was enforced by `.githooks/pre-push`, which calls
+`check_verdicts.py --push-check`, whose selftest plants a `.c` path and a `.md` path and asserts the answer flips. The
+hook was correct and its selftest passed. It could not fire: this environment sets `core.hooksPath` to `/dev/null`,
+which `docs/GATES.md` records, and the push goes out as a raw `git push`, which does not consult a hook at all. The
+rule was a note to whoever remembered it, and on 2027-01-01 nobody did.
+
+**What it cost.** `f7a5193b` (committed 20:54 UTC) and `e311f670` (21:36) reached main in one push at 21:54:44. A push
+creates one run, for its head, so `f7a5193b` - a device commit, six files - was judged by nothing. At 22:05 the
+verdicts gate failed the run on `e311f670` with its own line: a commit with no verdict is not a commit that passed.
+The dispatcher repaired it from inside CI at 22:13:56, and that run's `device-build` concluded success at 22:18. The
+local set could not see any of it: without `GITHUB_TOKEN` the gate exits 2 and the set records UNRUN, so the tree read
+146 green and 0 failed here while the runner read 146 green and 1 failed on the same 151 gates.
+
+**Fix.** The check moved onto the door that opens. `host/tests/push.sh` reads the remote's main with `git ls-remote`
+and runs `check_verdicts.py --push-check <remote_main> <head>` before it pushes, refusing a range that carries more
+than one device-changing commit and naming the commits. A `ls-remote` that comes back empty refuses too: a range that
+cannot be classified is not a range that passed. The cases that prove it, both directions: `--push-check 3d812c10
+e311f670` refuses and names `f7a5193b` and `e311f670`, the two commits from the incident; `--push-check e311f670
+61520ba8` passes and pushes. The hook stays for clones that honour it, and the script is now the same check rather
+than a second opinion.
+
+**Why it is a rule.** The same family as the two entries above, one step earlier. There a gate read an artifact it had
+not built, and a gate counted harnesses instead of running a proof: both were instruments that could not fail. This was
+an instrument that could not run, which reads green in a review of the tree and enforces nothing. A mechanism earns its
+place on the path a person actually takes - here `bash host/tests/push.sh` - and anything installed beside that path is
+a note until someone proves it fires.
