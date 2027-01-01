@@ -12,7 +12,9 @@
 # "error:" from idf.py build. It does not run the binary - there is no board.
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
-# The fast set first, because it takes four seconds and it is the set that catches everything the host can see.
+# The gate set first. It is not fast - 153 gates, a 635-frame sweep and 101 suites, about fifteen minutes on the box
+# that builds the frames (measured 2027-01-02) - and the sentence here called it four seconds for as long as that had
+# stopped being true. It is still the set that catches everything the host can see, which is why it runs.
 # The list is read out of the Makefile's GATES block rather than restated here: a second list is the defect the
 # suite runner was rewritten to remove, and a gate added there has to be in this set by construction.
 fast=$(cd "$root/host/render" && python3 - <<'PYFAST'

@@ -355,7 +355,7 @@ Measured at `f7ff585`. The fast set was 31 of 31 green on a tree that had not co
 compiler rejects under `-Werror=all` with `missing-braces`. No gate in that set used the target compiler, so
 the set could not have known. A green there was a statement about the host and nothing about the chip.
 
-The fix is not to add device-build to the fast set, which would trade a four-second gate loop for a build. It
+The fix is not to add device-build to the gate set, which would trade a gate loop for a build inside it. It
 is a second set with one member:
 
 - **pre-push**: `device-build` (`host/tests/device_build.sh`), and nothing is pushed until it passes.
@@ -372,13 +372,30 @@ Two ways in, and one of them works where hooks do not. Push through the script:
 
     bash host/tests/push.sh
 
-It runs the fast gate set (the Makefile's `GATES` less the sweep and the chip build, about four seconds), then
-`device-build`, refuses on
-either being red, refuses a dirty tree - what is pushed must be the tree that was built - and only then pushes.
-A push is gated when every gate that would have caught the failure has run: a four-second set has no excuse for
-being left out, and a gate that takes ten minutes belongs in a nightly set with that said out loud. This environment sets `core.hooksPath` to `/dev/null`, so the hook below is
-inert here while looking installed; the script is the path that cannot be disabled by forgetting to install
-anything. Use both: the hook for a clone that honours it, the script everywhere.
+It runs the gate set (the Makefile's `GATES` less `protected`, `device-build` and the two `negative-controls`
+halves), then `device-build`, refuses on either being red, refuses a dirty tree - what is pushed must be the tree
+that was built - and only then pushes.
+
+**What that set costs, measured (2027-01-02).** It is not a fast loop. On the box that builds the frames it read 153
+gates, swept 635 frames and ran 101 suites in about fifteen minutes; the paragraph here used to call it "about four
+seconds", which was true when the `GATES` block held a handful of checkers and has been false since the sweep and the
+suites joined it. A door whose size claim is two hundred times out is a door a reader learns to walk around, which is
+what happened on 2027-01-02: the set was read with the proofs, the door was not, and the door's red was blamed on the
+tree.
+
+**What the door reads as red.** The set it runs is `host/tools/gates/run.py`, so a gate that cannot run reads UNRUN and
+is named in the summary, exactly as in the set a person runs by hand - a missing tool is not a failure of the tree, and
+a door that says otherwise teaches the next person to bypass it. The one token that makes a gate UNRUN is the runner's
+own `NOT RUN`, which is why `host/render/cbmc_proofs.sh` prints it: its line said "did not run" until 2027-01-02, so a
+box without cbmc read `cbmc FAILED` through the door and `cbmc UNRUN` through the set. In CI the same absence is
+FAILED, by the runner's rule and by design - the workflow installs cbmc, so its absence there is a broken job.
+
+**The range, before the push.** `push.sh` reads the remote's main and runs `check_verdicts.py --push-check` over the
+commits it is about to send. More than one device-changing commit in one push is refused, naming them: a push creates
+one run, for its head, and the rest would be judged by nothing until the dispatcher repairs them at the cost of a red
+run on main. An `ls-remote` that comes back empty refuses too. This environment sets `core.hooksPath` to `/dev/null`,
+so the hook below is inert here while looking installed; the script is the path that cannot be disabled by forgetting
+to install anything. Use both: the hook for a clone that honours it, the script everywhere.
 
 A push made with `--no-verify` is a push with no result, not a push that passed: the hook is the only thing
 between a host-green tree and the chip, and skipping it means the tree went to the branch uncompiled. When

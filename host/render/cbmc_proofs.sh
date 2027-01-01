@@ -9,7 +9,12 @@ set -u
 cd "$(dirname "$0")/../.." || exit 1
 python3 host/tests/check_cbmc.py || exit 1
 if ! command -v cbmc >/dev/null 2>&1; then
-    echo "cbmc: the proofs did not run - there is no cbmc on PATH, and check_cbmc.py only counts harnesses; exit 2 is UNRUN, not a pass"
+    # The runner reads a capability it does not have from the exact words "NOT RUN", and this line said "did not run"
+    # instead: on 2027-01-02 a push through host/tests/push.sh was refused with "1 failed: cbmc" on a box whose set reads
+    # the same absence as UNRUN, so the door was red for a tool the runner would not call missing. The token is the
+    # runner's, not this script's, and the words after it are the reason a person reads. CI installs cbmc, so the same
+    # line there is FAILED by run.py's rule - a gate that cannot check the one thing it exists to check is never quiet.
+    echo "NOT RUN: cbmc: there is no cbmc on PATH, so the proofs did not run and check_cbmc.py only counts harnesses - a set that reads this as UNRUN has not proved anything"
     exit 2
 fi
 sh host/tests/cbmc/run.sh
