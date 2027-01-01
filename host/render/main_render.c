@@ -3887,6 +3887,10 @@ int main(int argc, char **argv)
         /* Q881: the populated frame. With HB_CAPTURE the host HAL delivers a synthetic capture to the app's own
          * callback, so this frame is the page with rows in it - the state none of the empty frames ever showed. */
         if (getenv("HB_CAPTURE")) snprintf(name, sizeof name, "app-%s-full", argv[2]);
+        /* A6: a page with more than two states needs a frame apiece, and two states cannot both be called "full". The
+         * suffix names the state, and it is the sweep's to choose. */
+        if (getenv("HB_FRAME_SUFFIX"))
+            snprintf(name, sizeof name, "app-%s-%s", argv[2], getenv("HB_FRAME_SUFFIX"));
         dump(name);
         /* The fixture names the row or rows to press, and the surface behind them is a frame of its own: a
          * scene that stops at the options surface has no scan result on it, and the list is where the rows

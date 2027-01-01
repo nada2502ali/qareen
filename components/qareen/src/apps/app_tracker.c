@@ -195,8 +195,9 @@ static void sentence(trk_state_t st, char *out, size_t cap)
         if (!rows[i].alerting) continue;
         char span[24];
         span_words(rows[i].last_ms - rows[i].first_ms, span, sizeof span);
-        snprintf(out, cap, "heard %u times over %s, signal %d to %d dBm - signal strength, not position",
-                 (unsigned)rows[i].detections, span, (int)rows[i].rssi_first, (int)rows[i].rssi_last);
+        snprintf(out, cap, "heard %u %s over %s, signal %d to %d dBm - signal strength, not position",
+                 (unsigned)rows[i].detections, rows[i].detections == 1 ? "time" : "times", span,
+                 (int)rows[i].rssi_first, (int)rows[i].rssi_last);
         return;
     }
     snprintf(out, cap, "%zu tracker signature(s), none following: %d detections over %d minutes is the condition",
@@ -234,7 +235,8 @@ static void page_fill(void)
     for (size_t i = 0; i < n; i++) {
         char span[24];
         span_words(rows[i].last_ms - rows[i].first_ms, span, sizeof span);
-        snprintf(sub, sizeof sub, "seen %u times over %s, %d to %d dBm", (unsigned)rows[i].detections, span,
+        snprintf(sub, sizeof sub, "seen %u %s over %s, %d to %d dBm", (unsigned)rows[i].detections,
+                 rows[i].detections == 1 ? "time" : "times", span,
                  (int)rows[i].rssi_first, (int)rows[i].rssi_last);
         snprintf(val, sizeof val, "%s", rows[i].alerting ? "ALERT" : "watch");
         hb_sheet_row_static(pg.body, hb_tracker_family_name(rows[i].family), sub, val,
@@ -339,7 +341,14 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* A seeded frame is the state the seed describes: a live scan on top of it would add a sighting the harness never
      * fed and the band would count four where the fixture sent three. Only under the harness, and only when the scene
      * asked for a seed. */
-    if (!(hb_hal_simulated() && getenv("HB_FAKE_TRACKER"))) scan_start();
+    /* A seeded frame is the state the seed describes, and the refused case is not seeded: it is the scan itself that
+     * fails, so that state has to run one. The first version skipped the scan whenever the harness named a case, and
+     * the refused frame drew QUIET - a page saying the air was clear when nothing had been heard. */
+    {
+        const char *seed = getenv("HB_FAKE_TRACKER");
+        const bool seeded = hb_hal_simulated() && seed && strcmp(seed, "refused") != 0;
+        if (!seeded) scan_start();
+    }
     return s_page;
 }
 

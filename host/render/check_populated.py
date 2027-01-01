@@ -22,6 +22,10 @@ REQUIRED = {
     # A6: the alerting row and the two sentences that keep the claim honest - the advertisement, not the person, and
     # the coverage line the page carries on every state
     "tracker": ["ALERT", "signal strength, not position", "advertisements only"],
+    # A6: the state a page can reach and the record did not show. Once is a row with no alert; refused is the scan
+    # saying why it did not run, which is the difference between an empty airspace and a scan that never happened.
+    "tracker-once": ["Find My tag", "watch", "advertisements only"],
+    "tracker-refused": ["the scan failed", "advertisements only"],
     # A5: a device row names the address it answered on; the two lines the page must carry whatever it finds are
     # there because they are what the page says it cannot see, and they only draw when the sweep has run
     "mynet": ["answers on", "no ARP read in this build", "silent devices not listed"],
@@ -40,6 +44,9 @@ BAND = {
     "mynet": "3 answered",
     # the fixture's three sightings are 31 minutes apart with a 12 dB change, and the band carries both numbers
     "tracker": "heard 3 times over 31 min",
+    # one sighting is a row and not a following: the band says how many signatures and what the condition is
+    "tracker-once": "1 tracker signature(s), none following",
+    "tracker-refused": "the scan failed, so nothing was heard",
 }
 
 

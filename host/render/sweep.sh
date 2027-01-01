@@ -356,6 +356,18 @@ for b in $BOARDS; do
           echo "FAIL $b app $a: the populated frame is not populated"
           fail=$((fail+1))
         fi
+        # A6: the other two states the page can reach. Once: a signature heard a single time, which must draw a row
+        # and no alert. Refused: the scan that could not run, which must say so rather than draw an empty airspace.
+        for st in once refused; do
+          HB_BOARD=$b HB_FAKE_BLE=$st HB_FAKE_TRACKER=$st HB_FRAME_SUFFIX=$st HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the $st frame exited non-zero"; fail=$((fail+1)); }
+          if [ ! -e "$BO/app-$a-$st.layout" ]; then
+            echo "FAIL $b app $a: the $st frame was not written"
+            fail=$((fail+1))
+          elif ! python3 check_populated.py "$a-$st" "$BO/app-$a-$st.layout"; then
+            echo "FAIL $b app $a: the $st frame does not say what that state must say"
+            fail=$((fail+1))
+          fi
+        done
         ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
