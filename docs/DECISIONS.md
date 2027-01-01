@@ -4868,3 +4868,19 @@ checker doing its job.
 **Why it is a rule.** A checker that verifies the shape of an instrument is not the instrument. The set now reads what CI
 reads, and the two reds that prompted this - one proof, one artifact - were both invisible to a local set that had been
 trusted.
+
+## 2027-01-01: a run that ends with work open sets its own wake before it ends
+
+**Rule.** Every run that ends with work still open creates the wake that starts the next step, in the same run, before
+it ends. Naming the next assignment in the report is not enough: a report is read by a person, and a person noticing a
+silence is not a mechanism. The wake is.
+
+**What it cost.** A6 was finished and pushed on 2026-12-31 at 16:50, with its two remaining frames named in the report
+and in the study. No wake was set. Nothing ran for a day: the next commit on main came after a question asked on
+2027-01-01 at 21:55, and the day's work was the question rather than the frames. The work was not lost, which is the
+only reason this is a rule and not a row; the day was.
+
+**Why mechanical.** The old rule - say the next assignment in the report - depends on the reader. This one depends on
+the run: `tools wake_schedule create` with the tree, the resume file if a set was interrupted, and the next step, in
+the same turn as the report. A run that ends with nothing open sets nothing; a run that ends with anything open always
+leaves a wake behind it, so the silence this cost a day cannot happen quietly.
