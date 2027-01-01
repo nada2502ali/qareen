@@ -86,6 +86,7 @@ typedef enum {
     HB_RULE_STORM_DENSE,
     HB_RULE_OPEN_DOWNGRADE,       // R5
     HB_RULE_TRACKER,              // A6: a BLE advertisement in a tracker family, seen following
+    HB_RULE_SURVEILLANCE,         // A7: a camera, ALPR or body-camera signature in the room
     HB_RULE_COUNT
 } hb_rule_t;
 

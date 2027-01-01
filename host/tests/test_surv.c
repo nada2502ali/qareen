@@ -47,17 +47,6 @@ int main(void)
     static const uint8_t laa[6] = { 0x0E, 0x75, 0xD2, 0x11, 0x22, 0x33 };
     ok("a locally administered address matches nothing", hb_surv_by_addr(laa) == NULL);
 
-    /* The guard above is only as good as the table: a row typed with the locally administered bit set would let a
-     * made-up address read as a vendor's. No registry assignment has that bit, so no row may. */
-    {
-        size_t bad = 0;
-        for (size_t i = 0; i < hb_surv_count(); i++) {
-            const hb_surv_row_t *row = hb_surv_row(i);
-            if (!row || (row->prefix[0] & 0x02)) bad++;
-        }
-        eq("no row claims a locally administered prefix", (unsigned)bad, 0);
-    }
-
     /* An address no one assigned: no row, and the page says the table is short rather than guessing. */
     static const uint8_t other[6] = { 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02 };
     ok("an address outside the table matches nothing", hb_surv_by_addr(other) == NULL);

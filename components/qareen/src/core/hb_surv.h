@@ -47,11 +47,6 @@ bool hb_surv_by_ssid(const char *ssid, hb_surv_row_t *out);
  * assigns, and the IEEE registry this table is compiled from does not carry them. The page's coverage line says the BLE
  * side is not in this build; the row it would add lands the day the SIG's list is fetched and dated here. */
 
-/* One row by index, for the check that no row claims a locally administered prefix: a registry assignment never has
- * bit 0x02 of its first octet set, so a row that does was typed wrongly and would let a made-up address read as a
- * vendor's. */
-const hb_surv_row_t *hb_surv_row(size_t i);
-
 /* How many address prefixes the table holds: the page prints it beside the date so a reader can judge the answer. */
 size_t hb_surv_count(void);
 

@@ -22,6 +22,9 @@ REQUIRED = {
     # A6: the alerting row and the two sentences that keep the claim honest - the advertisement, not the person, and
     # the coverage line the page carries on every state
     "tracker": ["ALERT", "signal strength, not position", "advertisements only"],
+    # A7: the camera rows with their tiers, the table's date and the coverage line that says what a radio sweep cannot
+    # answer
+    "surv": ["Hikvision", "High", "2027-01-01", "signatures only"],
     # A6: the state a page can reach and the record did not show. Once is a row with no alert; refused is the scan
     # saying why it did not run, which is the difference between an empty airspace and a scan that never happened.
     "tracker-once": ["Find My tag", "watch", "advertisements only"],
@@ -46,6 +49,8 @@ BAND = {
     "tracker": "heard 3 times over 31 min",
     # one sighting is a row and not a following: the band says how many signatures and what the condition is
     "tracker-once": "1 tracker signature(s), none following",
+    # two High rows (Hikvision and Dahua), one Medium (Tuya) and one Low (the default network name)
+    "surv": "2 High, 2 Medium, 0 Low",
     "tracker-refused": "the scan failed, so nothing was heard",
 }
 

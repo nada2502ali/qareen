@@ -369,6 +369,18 @@ for b in $BOARDS; do
           fi
         done
         ;;
+      surv)
+        # A7: the camera signatures, through the app's own callback. The empty frame above stays: a room with no
+        # camera signature in range is a state the page must also get right.
+        HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE=surv HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-full.layout" ]; then
+          echo "FAIL $b app $a: the populated frame was not written"
+          fail=$((fail+1))
+        elif ! python3 check_populated.py "$a" "$BO/app-$a-full.layout"; then
+          echo "FAIL $b app $a: the populated frame is not populated"
+          fail=$((fail+1))
+        fi
+        ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
         if [ ! -e "$BO/app-$a-full.layout" ]; then

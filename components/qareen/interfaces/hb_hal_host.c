@@ -384,6 +384,23 @@ static void cap_deliver(const char *what, void (*cb)(const uint8_t *, int, int8_
         cb(f, (int)cap_beacon(f, "phone-hotspot", local, false, false, false), -70, 6);
     }
 
+    /* A7: the surveillance case. Three addresses from the registry's assignments to camera makers, one Tuya module and
+     * one camera's default network name, delivered through the app's own callback so the page draws from the detector's
+     * inventory. The addresses are the prefixes hb_surv.c carries; the Tuya one is Medium there and the page must draw it
+     * as such. */
+    if (what && !strcmp(what, "surv")) {
+        static const uint8_t hik[6]   = { 0x0C, 0x75, 0xD2, 0x11, 0x22, 0x01 };
+        static const uint8_t dahua[6] = { 0x74, 0xC9, 0x29, 0x11, 0x22, 0x02 };
+        static const uint8_t tuya[6]  = { 0x1C, 0x90, 0xFF, 0x11, 0x22, 0x03 };
+        static const uint8_t plain[6] = { 0x00, 0x0A, 0xEB, 0x11, 0x22, 0x04 };
+        static const uint8_t named[6] = { 0x00, 0x09, 0x5B, 0x11, 0x22, 0x05 };
+        for (int i = 0; i < 4; i++) cb(f, (int)cap_beacon(f, "IPC-192-168-1-64", hik, true, false, true), -55, 6);
+        for (int i = 0; i < 4; i++) cb(f, (int)cap_beacon(f, "IPC-10-0-0-12", dahua, true, false, true), -68, 6);
+        for (int i = 0; i < 3; i++) cb(f, (int)cap_beacon(f, "tuya-plug-4a", tuya, true, false, true), -74, 6);
+        cb(f, (int)cap_beacon(f, "lab-net", plain, true, false, true), -48, 6);
+        cb(f, (int)cap_beacon(f, "IPC-cam-3", named, false, false, false), -80, 6);
+    }
+
     /* A deauthentication burst from one address to the broadcast address: the shape a disconnection attack has. */
     if (what && !strcmp(what, "deauth")) {
         for (int i = 0; i < 30; i++) cb(f, (int)cap_deauth(f, twin_a, bcast, 7), -45, 6);

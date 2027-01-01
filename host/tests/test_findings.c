@@ -54,8 +54,10 @@ int main(void)
      * checking that the store keeps it. Ten since A3 FAKE AP STORM added its two shapes (2026-12-28): a storm of
      * locally administered addresses and a dense neighbourhood of global ones, which are two rules because a person
      * must not read the second as the first. Eleven since A6 TRACKER WATCH added the one BLE rule (2026-12-31): a
-     * tracker signature seen following, which is not an 802.11 rule and does not belong in that table. */
-    check("the count is the number of rules", HB_RULE_COUNT == 11);
+     * tracker signature seen following, which is not an 802.11 rule and does not belong in that table. Twelve since A7
+     * SURVEILLANCE WATCH added the camera-signature rule (2027-01-01), which is also not an 802.11 rule: it reads a
+     * vendor prefix, a network name or an advertisement, not a frame. */
+    check("the count is the number of rules", HB_RULE_COUNT == 12);
 
     /* 2. The ring is bounded and says so; the counts are not bounded by it. */
     hb_findings_reset();
