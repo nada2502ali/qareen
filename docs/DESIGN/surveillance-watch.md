@@ -86,9 +86,19 @@ the whole class of non-transmitting cameras, and the page says "no signal from a
 
 ## What ships, and what this document is not
 
-Nothing ships from this document. It is the study, the plan and the critical review, measured against the tree at
-306cf38a. The table with its date, the patterns, the BLE side, the radio share, the page and the frames follow in that
-order, each with the case that goes red without it.
+The table and the page landed. `hb_surv.c` holds the registry prefixes with their tiers, their short evidence and the
+date, compiled from `oui.csv` fetched 2027-01-01; the name side is a second table at Medium at best. `app_surv.c` draws
+the count first, one row per hit with its vendor, tier and evidence, the table's date and size, and the coverage line on
+every state. `HB_RULE_SURVEILLANCE` is the record, written once per address for a High hit.
+
+Read as pixels on t-deck: the populated frame is ALERT, "2 High, 2 Medium, 0 Low in 0 s", with Hikvision and Dahua High,
+Tuya and a camera's default name Medium, a Table row "2027-01-01, 27 prefixes" and Coverage "signatures only; asleep
+cameras unseen" / "no optical". The refused frame is DEGRADED, "refused: this device could not check the image it
+booted", with the table and coverage rows under it.
+
+What is not here, and the page says so rather than leaving it out: the BLE side (the company identifiers and service
+UUIDs the survey names are the Bluetooth SIG's, not the IEEE registry's, so no row exists for the glasses or the
+skimmers), the optical path, and the unmeasured state as a frame of its own.
 
 ## What the page must say it cannot see, in the page's own words
 

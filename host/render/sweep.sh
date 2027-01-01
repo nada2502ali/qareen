@@ -380,6 +380,18 @@ for b in $BOARDS; do
           echo "FAIL $b app $a: the populated frame is not populated"
           fail=$((fail+1))
         fi
+        # A7: the refused state. The same shape as the BLE pair: an unprovisioned store, so the radio acquire is
+        # refused because the image cannot be checked, and the page draws the refusal rather than an empty room.
+        denied="$ROOT/probes/$b/surv-refused"
+        mkdir -p "$denied/store" || exit 1
+        env -u HB_TRUST_STATE -u HB_TRUST_SEED HB_STORAGE_ROOT="$denied/store" HB_BOARD=$b HB_FAKE_APS=1 \
+            HB_OUT_DIR="$BO" HB_FRAME_SUFFIX=refused "$RENDER" app "$a" >"$denied/renderer.log" 2>&1 \
+            || { echo "FAIL $b app $a: the refused frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-refused.layout" ]; then
+          echo "FAIL $b app $a: the refused frame was not written"; fail=$((fail+1))
+        elif ! python3 check_populated.py "$a-refused" "$BO/app-$a-refused.layout"; then
+          echo "FAIL $b app $a: the refused frame does not say what that state must say"; fail=$((fail+1))
+        fi
         ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
