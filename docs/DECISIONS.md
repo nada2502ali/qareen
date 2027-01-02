@@ -4913,3 +4913,27 @@ not built, and a gate counted harnesses instead of running a proof: both were in
 an instrument that could not run, which reads green in a review of the tree and enforces nothing. A mechanism earns its
 place on the path a person actually takes - here `bash host/tests/push.sh` - and anything installed beside that path is
 a note until someone proves it fires.
+
+## 2027-01-02: before writing a check, read the list of checks
+
+**Rule.** A gate list is the tree's own account of what it already proves. It is the first thing to read before writing a
+new checker, and the last thing anyone reads if they start from the source. Every entry above is about an instrument
+that lied about the tree; this one is about an instrument that was already there.
+
+**What it cost.** Two hours of a run, and a commit that was thrown away rather than reverted in public. The finding -
+"a permanent credential travels in a URL" - was read out of item 16's text, `hb_web.c` was read to see what the tree did
+today, and `check_web_token.py` was written, proved green over the five handlers and red on a planted query-string
+fallback, committed as `cfca1a70` and given to the door. The door's own run then printed two gates that had been in the
+set all along: `web-tokens` (`check_web_tokens.py`: every handler calls `token_ok(r)` before it touches the request, and
+an empty expected token never matches) and `web-token-transport` (`check_web_token_transport.py`: no query-string read of
+the token and no token placeholder in a served page). Together they covered the new checker exactly. A third checker for
+one fact is the same defect as two lists for one set - it is a second owner of one rule, and the day they disagree nobody
+can say which one is right.
+
+**Fix.** The door was killed before it pushed, the tree reset to `0f9e1b5d`, and the commit discarded; the checker
+survives outside the tree at `/tmp/check_web_token.py`. The work that remains for item 16 is the browser half only,
+because the URL half was already enforced twice.
+
+**Why it is a rule.** The tree says what it proves in one place - `GATES :=` in `host/render/Makefile` - and that list is
+cheaper to read than a checker is to write. Reading the source tells you what the code does; reading the gate list tells
+you what the build will not let the code do, which is the question a new check exists to answer.
