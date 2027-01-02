@@ -96,7 +96,7 @@ What landed (2027-01-02, one commit): `core/hb_rid.c` decodes an F3411 message p
 reports `complete` false when a pack ends inside a message; `hb_rid_from_beacon()` walks a beacon's vendor element (221,
 OUI FA-0B-BC, type 0x0D) to find it; `app_drone.c` draws a row per drone with its own ID, the ID type in the standard's
 words, the operator position when the drone broadcasts one, and a distance marked as an estimate on the same line as the
-number. `test_rid` holds 38 checks, every one fed through the beacon walk the device uses. The frames, read as pixels on
+number. `test_rid` covers the pack decoder and the beacon walk, every case fed through the walk the device uses. The frames, read as pixels on
 t-deck: "1 drone(s) broadcasting an ID in 0 s, none of them located by this page" over "1596F3A2B7C94D01E5 / serial,
 operator position broadcast, seen 1 time(s) / ~1 m", and the same drone with "serial, advert seen, message incomplete".
 
