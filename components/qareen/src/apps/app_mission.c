@@ -848,4 +848,4 @@ const char *hb_app_mission_trusted_prefix(void) { return TRUST_TRUSTED_PREFIX; }
 hb_trust_state_t hb_app_mission_trust_state(void) { return mission_trust_state(); }
 #endif
 
-void hb_app_mission_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_mission_register(void) { return hb_app_register(&APP); }

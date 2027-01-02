@@ -223,6 +223,7 @@ TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../co
 # every gate that reads frames reads it instead of rendering its own. A reader that finds it missing says NOT RUN.
 GATES := \
   srcset="python3 check_srcset.py" \
+  apps-fit="QAREEN_ROOT=../.. python3 ../tests/check_apps_fit.py" \
   callers="python3 ../tests/check_callers.py" \
   input-paths="QAREEN_ROOT=../.. python3 ../tests/check_input_paths.py" \
   app-scope="QAREEN_ROOT=../.. python3 ../tests/check_app_scope.py" \

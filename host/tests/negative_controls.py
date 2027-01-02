@@ -56,6 +56,20 @@ def _sub(root, rel, old, new, count=1):
     p.write_text(s.replace(old, new, count), encoding="utf-8")
 
 
+def break_apps_fit(root):
+    """A9: one page more than the table holds. The checker reads the registration list and HB_MAX_APPS, so the plant
+    lowers the cap below the list - the same defect the tree had when the table was full at 24 and the twenty-fifth
+    page was dropped with out of memory. A plant that edits the list instead would also work; this one keeps the list
+    honest and moves the number it is measured against."""
+    path = os.path.join(root, "components/qareen/src/core/hb_types.h")
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r'^#define\s+HB_MAX_APPS\s+(\d+)', text, re.M)
+    if not m:
+        raise SystemExit("break_apps_fit: HB_MAX_APPS is not in hb_types.h - the plant has nothing to lower")
+    text = text[:m.start()] + "#define HB_MAX_APPS      %d" % (int(m.group(1)) - 4) + text[m.end():]
+    open(path, "w", encoding="utf-8").write(text)
+
+
 def break_srcset(root):
     """A source in neither list, which is the shape the third list exists for.
 
@@ -871,6 +885,7 @@ CONTROLS = {
     "check_short.py": {"fix": None, "break": break_short_field, "build": True,
                        "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_timefmt.py": {"fix": None, "break": break_timefmt},
+    "check_apps_fit.py": {"fix": None, "break": break_apps_fit},
     "check_srcset.py": {"fix": None, "break": break_srcset},
     "check_effects.py": {"fix": None, "break": break_effects},
     "check_string_fit.py": {"fix": None, "break": break_string_fit},

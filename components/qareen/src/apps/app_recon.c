@@ -204,4 +204,4 @@ static const hb_app_t APP = {
     .view = view, .stop = stop,
 };
 
-void hb_app_recon_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_recon_register(void) { return hb_app_register(&APP); }

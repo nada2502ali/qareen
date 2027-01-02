@@ -101,4 +101,4 @@ static const hb_app_t APP = {
     .cat = HB_CAT_TOOLS, .perms = 0, .icon = "sensors", .view = view,
 };
 
-void hb_app_sensors_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_sensors_register(void) { return hb_app_register(&APP); }

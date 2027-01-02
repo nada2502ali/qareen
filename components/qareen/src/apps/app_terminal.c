@@ -488,4 +488,4 @@ static const hb_app_t APP = {
     .cat = HB_CAT_SYSTEM, .perms = HB_PERM_SYS_ADMIN, .icon = "terminal", .view = view,
 };
 
-void hb_app_terminal_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_terminal_register(void) { return hb_app_register(&APP); }

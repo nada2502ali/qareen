@@ -243,7 +243,7 @@ static const hb_app_t APP = {
     .cat = HB_CAT_RADIO, .perms = HB_PERM_HW_NFC, .icon = "nfc", .view = view, .stop = stop,
 };
 
-void hb_app_nfc_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_nfc_register(void) { return hb_app_register(&APP); }
 
 #ifdef HB_HOST_BUILD
 /* The harness's way in: the page's words are chosen from the state, and a sentence is the only thing that can

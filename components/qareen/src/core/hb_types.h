@@ -4,11 +4,14 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* A9: 24 was the number of pages the build registered, so the table was full and the twenty-fifth registration - this
- * build's BLE spam page - was refused with out of memory and dropped, taking two later pages with it: the sweep drew
- * 'recon' and 'settings' scenes with no page at all. 26 holds the 25 pages this build registers and leaves a slot spare,
- * so the next page added is a page and not a subtraction. */
-#define HB_MAX_APPS      26
+/* The pages this build can hold. Its population is the twelve defence modules the survey names
+ * (docs/DESIGN, one -watch.md per module; /downloads/qareen-defence-survey-565635fd.md) plus the lab, offensive and system pages that
+ * already exist: 25 pages register today and A10, A11 and A12 are still to come, so the number is 28 and not the
+ * count of what happens to be written yet. A9: 24 was exactly full, and the twenty-fifth registration was refused with
+ * out of memory and dropped - the sweep then drew 'recon' and 'settings' scenes with no page at all, because the table
+ * was a page short and nothing said so. When the twelfth module lands, the question is whether a fixed table is still
+ * the right answer, not which number to raise it to. */
+#define HB_MAX_APPS      28
 #define HB_MAX_SUBS      16
 #define HB_LOG_RING      160
 #define HB_NAME_LEN      24

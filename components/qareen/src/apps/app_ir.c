@@ -64,4 +64,4 @@ static const hb_app_t APP = {
     .cat = HB_CAT_RADIO, .perms = HB_PERM_HW_IR, .icon = "ir", .view = view,
 };
 
-void hb_app_ir_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_ir_register(void) { return hb_app_register(&APP); }

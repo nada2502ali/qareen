@@ -254,4 +254,4 @@ static const hb_app_t APP = {
     .start = start, .stop = stop, .view = view,
 };
 
-void hb_app_my_network_register(void) { hb_app_register(&APP); }
+hb_result_t hb_app_my_network_register(void) { return hb_app_register(&APP); }
