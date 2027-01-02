@@ -90,6 +90,13 @@ for i, ln in enumerate(lines, 1):
         want, what = "403", "a token that matched and a thing this device will not do"
     elif '"bad name"' in ln:
         want, what = "400", "a request this server cannot read"
+    elif "the code did not match" in ln:
+        # The browser's door: a code that did not match is the same class as a token that did not match - the caller's
+        # credential is wrong - and it is counted with it, because a guess at a six-character code is the same attack
+        # as a guess at the token.
+        want, what = "401", "a code that did not match"
+    elif "no code in the request" in ln:
+        want, what = "400", "a request this server cannot read"
     else:
         bad.append("hb_web.c:%d %s - this checker cannot classify the condition it stands on, so it does not "
                    "guess (Q220 closed)" % (i, ln.strip()))
@@ -137,7 +144,7 @@ for b in bad:
 if bad:
     print("check_web_refusals: %d finding(s) over %d refusal site(s)" % (len(bad), sum(sites.values())))
     sys.exit(1)
-print("check_web_refusals: %d refusal site(s) - %d answer 401 for a token that did not match, %d answer 403 after "
+print("check_web_refusals: %d refusal site(s) - %d answer 401 for a credential that did not match, %d answer 403 after "
       "it matched and behind the token check, %d answer 400 for a request that cannot be read, and each counts in "
       "its own counter"
       % (sum(sites.values()), sites["401"], sites["403"], sites["400"]))

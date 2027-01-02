@@ -50,6 +50,10 @@ def main():
     if not handlers:
         print("check_web_tokens: no handler is registered in hb_web.c - nothing was measured")
         return 1
+    # The door the one-time code opens. It is the one handler that must not require the header - it is where a session
+    # is created - and it must instead burn the code through the session core, so the handler cannot become a way in
+    # that requires nothing. An exempt handler with no exchange in it is a failure, not a skip.
+    EXEMPT = {"session_post": "hb_session_exchange", "session_form_get": None}
     for name, at in handlers:
         start = next((i for i, l in enumerate(lines) if re.search(r"\b%s\s*\(\s*httpd_req_t" % re.escape(name), l)), None)
         if start is None:
@@ -59,6 +63,22 @@ def main():
             continue
         end = body_of(lines, start)
         body = lines[start:end + 1]
+        if name in EXEMPT:
+            if EXEMPT[name] is None:
+                # The public form page: the smallest surface an unauthenticated caller can reach. It carries the form
+                # and nothing else, so anything that names a file, a count or the device's own state is a failure here.
+                leak = [l.strip() for l in body
+                        if "hb_store" in l or "hb_netmgr_token" in l or "%d" in l or "hb_hal_storage" in l]
+                if leak:
+                    print("%s() at hb_web.c:%d is the public page and carries %r - the one surface without a "
+                          "credential must stay a form and nothing else" % (name, start + 1, leak[0]))
+                    fails += 1
+                continue
+            if not any(EXEMPT[name] in l for l in body):
+                print("%s() at hb_web.c:%d is exempt from the header check and does not call %s() - the door that "
+                      "creates sessions would require nothing at all" % (name, start + 1, EXEMPT[name]))
+                fails += 1
+            continue
         tok = next((n for n, l in enumerate(body) if "token_ok(r)" in l), None)
         recv = next((n for n, l in enumerate(body) if "httpd_req_recv" in l), None)
         if tok is None:

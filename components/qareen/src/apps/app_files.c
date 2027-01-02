@@ -1,5 +1,7 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_session.h"
+#include <esp_timer.h>
 #include "hb_widgets.h"
 #include "hb_screens.h"
 #include "hb_ui.h"
@@ -259,6 +261,13 @@ static void page_fill(void)
         lv_obj_set_width(w, lv_pct(100));
         lv_obj_set_style_pad_left(w, 2, 0);
     } else {
+        /* The browser's door: the one-time code a person types into a browser to open a session on this device. It is
+         * drawn here because this is the page a person stands in front of when they want a file off the card, and it
+         * is drawn only when one is live - an expired code is not a code. */
+        {
+            const char *code = hb_session_code_shown((uint32_t)(esp_timer_get_time() / 1000));
+            if (code) hb_sheet_row_static(body, "Browser code", "type it at http://192.168.4.1/", code, HB_C_BLUE, false);
+        }
         list_dir(hb_hal_storage_root(), 0);
         int at = 1;   /* after REFRESH: the count and the note sit above the entries, not above the action */
         if (s_shown < s_total) {

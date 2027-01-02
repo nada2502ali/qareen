@@ -18,8 +18,50 @@
 #include <sys/stat.h>
 #include "esp_http_server.h"
 #include "mbedtls/sha256.h"
+#include "hb_session.h"
+#include "esp_timer.h"
 
 static httpd_handle_t s_srv;
+
+/* The refusal helpers are defined below the handlers that use them, and the session door is the first of those, so the
+ * two it answers with are declared here. */
+static esp_err_t deny_token(httpd_req_t *r, const char *why);
+static esp_err_t deny_bad(httpd_req_t *r, const char *why);
+
+/* The session cookie, if the request carries a live one. The value is read out of the Cookie header by name and
+ * compared by the session core in fixed time; nothing here decides what a session is. */
+static bool session_cookie_ok(httpd_req_t *r)
+{
+    char cookies[160];
+    if (httpd_req_get_hdr_value_str(r, "Cookie", cookies, sizeof cookies) != ESP_OK) return false;
+    const char *at = strstr(cookies, "qsession=");
+    if (!at) return false;
+    at += strlen("qsession=");
+    char sid[HB_SESSION_ID_LEN + 1];
+    size_t n = 0;
+    while (at[n] && at[n] != ';' && at[n] != ' ' && n < HB_SESSION_ID_LEN) { sid[n] = at[n]; n++; }
+    sid[n] = 0;
+    return hb_session_ok(sid, (uint32_t)(esp_timer_get_time() / 1000));
+}
+
+/* The door the code opens: a POST carrying the code the device is showing, answered with the session cookie. The code
+ * is burned by the exchange whatever the answer is, so a wrong guess costs the real code. */
+static esp_err_t session_post(httpd_req_t *r)
+{
+    char body[16];
+    const int n = httpd_req_recv(r, body, sizeof body - 1);
+    if (n <= 0) return deny_bad(r, "no code in the request");
+    body[n] = 0;
+    char sid[HB_SESSION_ID_LEN + 1];
+    if (hb_session_exchange(body, (uint32_t)(esp_timer_get_time() / 1000), sid, sizeof sid) != HB_OK)
+        return deny_token(r, "the code did not match");
+    char cookie[80];
+    snprintf(cookie, sizeof cookie, "qsession=%s; HttpOnly; SameSite=Strict; Path=/", sid);
+    httpd_resp_set_hdr(r, "Set-Cookie", cookie);
+    httpd_resp_set_status(r, "303 See Other");
+    httpd_resp_set_hdr(r, "Location", "/");
+    return httpd_resp_send(r, "", 0);
+}
 
 static bool token_ok(httpd_req_t *r)
 {
@@ -29,7 +71,11 @@ static bool token_ok(httpd_req_t *r)
      * Referer of anything the page linked to, over plain HTTP on the device's own access point. It is read
      * from a request header now: a header is not part of a URL, is not kept by a browser, and is not carried
      * by a link. There is no fallback to the query string, because a fallback is the defect. */
-    if (httpd_req_get_hdr_value_str(r, "X-Qareen-Token", tok, sizeof tok) != ESP_OK) return false;
+    /* The second door: a browser cannot set a header on a navigation, so a session established by a one-time code
+     * from the device's own screen is accepted here as well. Both doors lead to the same handlers and both are
+     * recorded as the authority they are; the header path is unchanged for curl, and a request carrying neither is
+     * refused exactly as before. */
+    if (httpd_req_get_hdr_value_str(r, "X-Qareen-Token", tok, sizeof tok) != ESP_OK) return session_cookie_ok(r);
     const char *want = hb_netmgr_token();
     /* Q156 closed: with an empty expected token, "?token=" gave a==b==0 and diff==0 - every handler
      * accepted. That state is reachable: a boot where the radio did not come up mints no
@@ -93,22 +139,39 @@ static esp_err_t deny_bad(httpd_req_t *r, const char *why)
     return refuse(r, "400 Bad Request", why, &s_refused_bad);
 }
 
+/* The one page this server serves without a credential: the form that turns the code on the device's screen into a
+ * session. It carries the form and nothing else - no file name, no count, no device state - because it is the only
+ * surface an unauthenticated caller can reach, and the smallest such surface is the honest one. check_web_tokens holds
+ * it to that: a file name or a count appearing here fails the set. */
+static esp_err_t session_form_get(httpd_req_t *r)
+{
+    static const char form[] =
+        "<!doctype html><meta charset=utf-8><title>Qareen</title>"
+        "<style>body{background:#080b09;color:#e6f0e4;font:14px ui-monospace,monospace;padding:24px}"
+        "input{font:inherit;padding:6px}button{font:inherit;padding:6px 10px}</style>"
+        "<h1>Qareen</h1><p>Type the code shown on the device.</p>"
+        "<form method=post action=/session><input name=code maxlength=6 size=8 autofocus>"
+        "<button type=submit>Open a session</button></form>";
+    httpd_resp_set_type(r, "text/html");
+    return httpd_resp_send(r, form, (ssize_t)(sizeof form - 1));
+}
+
 static esp_err_t index_get(httpd_req_t *r)
 {
     if (!token_ok(r)) return deny_token(r, "token required");
     /* a closed finding: the page used to write the token into its own links, so following a link put the credential in
      * the URL. The links are plain paths now and the page says what a client has to send. A browser cannot
-     * set a header for a link, so this page is for a client that does - the device has no session cookie and
-     * this change does not invent one; that is a separate item, and a page that works by leaking the
-     * credential is not the version to keep while waiting for it. The copy loop that expanded TOKEN into the
-     * buffer went with the echo, so the buffer arithmetic Q94 fixed is gone rather than left unused. */
+     * set a header for a link, so this page is for a client that does; a browser uses /session, which is the one
+     * page served without a credential and carries the form and nothing else. The copy loop that expanded TOKEN
+     * into the buffer went with the echo, so the buffer arithmetic Q94 fixed is gone rather than left unused. */
     static const char page[] =
         "<!doctype html><meta charset=utf-8><title>Qareen</title>"
         "<style>body{background:#080b09;color:#e6f0e4;font:14px ui-monospace,monospace;padding:24px}"
         "a{color:#b0fc3a}</style><h1>Qareen</h1>"
         "<p>The device token is not in these links. Send it in the <code>X-Qareen-Token</code> header:</p>"
         "<p><code>curl -H 'X-Qareen-Token: ...' http://192.168.4.1/status</code></p>"
-        "<p>Status: /status</p><p>Files: /files (only when transfer is enabled)</p>";
+        "<p>Status: /status</p><p>Files: /files (only when transfer is enabled)</p>"
+        "<p>A browser cannot send that header: open /session and type the code on the device's screen.</p>";
     httpd_resp_set_type(r, "text/html");
     httpd_resp_send(r, page, (ssize_t)(sizeof page - 1));
     return ESP_OK;
@@ -432,6 +495,9 @@ hb_result_t hb_web_start(void)
     cfg.max_uri_handlers = 8;
     cfg.lru_purge_enable = true;
     if (httpd_start(&s_srv, &cfg) != ESP_OK) { s_srv = NULL; return HB_ERR; }
+    /* The browser's door: one code, minted here and shown on the device's own files page. It is not logged - a code in
+     * a log is a code anyone reading the log can use - and it dies after two minutes or one use, whichever is first. */
+    (void)hb_session_code_new((uint32_t)(esp_timer_get_time() / 1000));
     static const httpd_uri_t u_index = { .uri = "/", .method = HTTP_GET, .handler = index_get };
     static const httpd_uri_t u_status = { .uri = "/status", .method = HTTP_GET, .handler = status_get };
     static const httpd_uri_t u_files = { .uri = "/files", .method = HTTP_GET, .handler = files_get };
@@ -442,6 +508,10 @@ hb_result_t hb_web_start(void)
     httpd_register_uri_handler(s_srv, &u_files);
     httpd_register_uri_handler(s_srv, &u_get);
     httpd_register_uri_handler(s_srv, &u_put);
+    static const httpd_uri_t u_session = { .uri = "/session", .method = HTTP_POST, .handler = session_post };
+    static const httpd_uri_t u_form = { .uri = "/session", .method = HTTP_GET, .handler = session_form_get };
+    httpd_register_uri_handler(s_srv, &u_session);
+    httpd_register_uri_handler(s_srv, &u_form);
     HB_LOGI("web", "http on, token required, transfer %s", hb_netmgr_xfer_enabled() ? "on" : "off");
     return HB_OK;
 }
@@ -451,6 +521,9 @@ void hb_web_stop(void)
     if (!s_srv) return;
     httpd_stop(s_srv);
     s_srv = NULL;
+    /* A server that stops drops its sessions and its code: a session that outlived the door it came through would be a
+     * credential with no owner, and the next start mints a fresh code for the screen anyway. */
+    hb_session_clear();
 }
 
 bool hb_web_running(void) { return s_srv != NULL; }
