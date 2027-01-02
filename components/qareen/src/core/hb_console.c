@@ -5,6 +5,7 @@
 #include "hb_sys.h"
 #include "hb_claims.h"
 #include "hb_lock.h"
+#include "hb_card.h"
 #include "hb_perm.h"
 #include "hb_scope.h"
 #include "hb_trust.h"
@@ -126,6 +127,20 @@ static hb_result_t body_lock_set(void *ctx, hb_effect_proof_t *p)
     char v[40];
     snprintf(v, sizeof v, "store_lock_is_set=%d", held ? 1 : 0);
     hb_effect_proof_set(p, r == HB_OK && held, "read-back", v);
+    return r;
+}
+
+/* The card erase, as a body: the decision is the console's (presence, through HB_EFFECT_ERASE) and this is what runs
+ * once the gate has allowed it. The proof is the count of files that went and whether any was left - a partial erase
+ * reported as success is the failure this exists to make impossible. */
+static hb_result_t body_card_erase(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    unsigned removed = 0;
+    const hb_result_t r = hb_card_erase(true, &removed);
+    char v[64];
+    snprintf(v, sizeof v, "%u file(s) removed, card %s", removed, hb_card_state_name(hb_card_state()));
+    hb_effect_proof_set(p, r == HB_OK, "erase", v);
     return r;
 }
 
@@ -893,6 +908,23 @@ static void run(char *line)
         } else {
             printf("usage: lock [set <pin> | clear <pin>]\n");
         }
+        return;
+    }
+    /* Item 25's erase, behind a yes: the word has to be typed. The authority is presence - a person at the device with
+     * the console open - and the gate writes the record, so a wipe can never be read later as something that happened
+     * by itself. */
+    if (!strcmp(line, "card") && arg && !strcmp(arg, "erase")) {
+        printf("card erase: this removes every file on the card and cannot be undone.\n"
+               "Type it again with the word: card erase yes\n");
+        return;
+    }
+    if (!strcmp(line, "card") && arg && !strcmp(arg, "erase yes")) {
+        if (console_write_effect("card-erase", HB_EFFECT_ERASE, HB_AUTH_PRESENCE, body_card_erase, NULL))
+            printf("card erased: the count is in the record the gate wrote for it\n");
+        return;
+    }
+    if (!strcmp(line, "card") && (!arg || !arg[0])) {
+        printf("card %s, %s\n", hb_card_state_name(hb_card_state()), hb_hal_storage_root());
         return;
     }
     if (!strcmp(line, "join")) {

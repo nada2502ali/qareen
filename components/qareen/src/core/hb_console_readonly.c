@@ -44,6 +44,7 @@ static void help(bool recovery, hb_boot_state_t boot_state)
     printf("  head            evidence chain head\n");
     printf("  manifest        the boot decision and its reason\n");
     printf("  lock            lock state\n");
+    printf("  card            the card as this boot sees it\n");
     printf("  radio           the arbiter: holder, refusals, forged releases, blind windows\n");
     printf("  the writes below are behind the PIN, when one is set:\n");
     printf("  unlock <pin>    unlock this session's writes; the lockout applies\n");
@@ -76,6 +77,11 @@ static void help(bool recovery, hb_boot_state_t boot_state)
      * control. These two are under a gated heading because they go through the gate - the baseline effect, not
      * the console-write effect - and the checker asserts that a command under a gated heading reaches the gate. */
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_BASELINE_SET));
+    /* Item 25's one destructive write: under its own gated heading, because the effect is the erase and not a console
+     * write, and the word has to be typed twice - the first answer is the sentence, the second is the act. */
+    printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_ERASE));
+    printf("  card erase      say what it would do; nothing is removed\n");
+    printf("  card erase yes  remove every file on the card; cannot be undone\n");
     printf("  detect known    list the networks this device is told to ignore, for this boot\n");
     printf("  detect known <ssid> <sec> <bssid>   mark one known\n");
     printf("  detect forget <ssid>   forget one\n");

@@ -13,6 +13,7 @@
 #include "hb_types.h"
 #include "hb_scope.h"
 #include "hb_config.h"
+#include "hb_hal.h"
 
 /* The handle is a void pointer here rather than SemaphoreHandle_t: this file does not include
  * the FreeRTOS headers, and C checks these against their declarations only at the call site,
@@ -65,6 +66,14 @@ static const char *s_stub_unit = "QR-0123456789AB";
 void hb_stub_set_unit_id(const char *id) { s_stub_unit = id ? id : "QR-UNASSIGNED"; }
 const char *hb_hal_unit_id(void) { return s_stub_unit; }
 bool hb_hal_storage_mounted(void) { return s_mounted; }
+/* The mount state, from the same flag as the two answers above: a stub that reported "mounted" to one call and "absent"
+ * to another would let a suite pass over a card that exists for one line and not the next. It was missing entirely
+ * until hb_card.c asked for it, and the three suites that compile hb_console.c failed to link - a source added to the
+ * build and not to the stub is the same defect as a source added to the device and not the host. */
+hb_storage_state_t hb_hal_storage_state(void)
+{
+    return s_mounted ? HB_STORAGE_MOUNTED : HB_STORAGE_ABSENT;
+}
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
 {
     if (s_usage_rc != HB_OK) {
