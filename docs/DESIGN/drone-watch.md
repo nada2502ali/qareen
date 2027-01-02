@@ -89,9 +89,27 @@ rows; it transmits nothing, holds no target and offers no action. The one thing 
 
 ## What ships, and what this document is not
 
-Nothing of A8 ships yet: this document is the study, written before the unit, and it says what the tree has and what
-it does not rather than what the page will say it does. When the unit lands this section is rewritten to what landed,
-in the same way A7's was.
+The Wi-Fi half ships and the BLE half does not, and the page says so on every state rather than leaving a reader to
+infer it from what it draws.
+
+What landed (2027-01-02, one commit): `core/hb_rid.c` decodes an F3411 message pack at the standard's offsets and
+reports `complete` false when a pack ends inside a message; `hb_rid_from_beacon()` walks a beacon's vendor element (221,
+OUI FA-0B-BC, type 0x0D) to find it; `app_drone.c` draws a row per drone with its own ID, the ID type in the standard's
+words, the operator position when the drone broadcasts one, and a distance marked as an estimate on the same line as the
+number. `test_rid` holds 38 checks, every one fed through the beacon walk the device uses. The frames, read as pixels on
+t-deck: "1 drone(s) broadcasting an ID in 0 s, none of them located by this page" over "1596F3A2B7C94D01E5 / serial,
+operator position broadcast, seen 1 time(s) / ~1 m", and the same drone with "serial, advert seen, message incomplete".
+
+**The BLE half is not in this build, and the coverage row says exactly that:** "Remote ID, over Wi-Fi only; no BLE side
+in this build". The three things it needs are measured above: the extended-advertising flag is off in both sdkconfig
+files, the scan handles only legacy reports, and the advertisement parser keeps a service-data element's UUID but not
+its payload. The flag is one line and it would compile on every board - and nothing on this machine can watch an
+extended advertisement arrive, because no board is attached. A green device build over a flag nobody has seen work is
+the same claim this project refuses one layer up, so it is a queue row (81) waiting on a board, not a change.
+
+**What is absent and is not a row:** a drone that does not broadcast Remote ID, and one on a band this receiver does not
+dwell on. Those are the feature's edge, stated in the page's own sentence, and no amount of work in this tree moves
+them: they are what a receiver is.
 
 ## What the page must say it cannot see, in the page's own words
 

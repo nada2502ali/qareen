@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is this queue, which is the only ordering the repository holds: the plan documents it was written from were his working notes and left the repository in `6a37803f`.
 
-81 items: 46 closed, 1 partly done, 34 open, counted from the **State:** line on each item below, at a8486293.
+82 items: 46 closed, 1 partly done, 35 open, counted from the **State:** line on each item below, at a8486293.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1352,3 +1352,9 @@ defect that a green sweep is worst at.
 overlap on the glass, naming both objects and the rectangle they share. With its negative control: a plant that draws
 one label over another makes the rule fail naming both, and the frame it was planted from passes when the plant is
 removed. A rule that only reports overlaps is a report; this one has to be a gate line in `GATES`.
+
+**81. The BLE half of Remote ID is not in this build, and the flag that would add it is unproved on this box.** `drone` **State:** open. ASTM F3411 carries Remote ID over BLE extended advertising, service data 0xFFFA, and `app_drone.c` decodes only the Wi-Fi transport. The three things it needs are measured in `docs/DESIGN/drone-watch.md`: `CONFIG_BT_NIMBLE_EXT_ADV` is not set in `sdkconfig` or `sdkconfig.sim`, `hb_hal_ble.c` handles `BLE_GAP_EVENT_DISC` and never `BLE_GAP_EVENT_EXT_DISC`, and `hb_ble_adv_t` keeps a service-data element's UUID but not its payload. The flag is one line and it turns a stack feature on for every board; what cannot be done here is seeing an extended advertisement arrive, because no board is attached to this machine.
+
+The reason it is a row rather than a change: the device build would compile the flag and every gate would read green, and nothing in the set would have watched a real extended report reach the parser. That is the shape of claim this project refuses - a green from an artifact the sweep did not build, one layer down.
+
+*What it closes on:* a board running this build hears a Remote ID advertisement over BLE and the page draws the row from it, with the frame from that capture beside the Wi-Fi one; or a decision that the Wi-Fi half plus the coverage line is the module, written in `docs/DESIGN/drone-watch.md`, at which point this row closes as a decision and not as work.

@@ -285,7 +285,7 @@ static void page_fill(void)
     }
     hb_sheet_row_static(pg.body, "Distance", "estimate from signal strength, 1 m at -59 dBm",
                         "estimate", HB_C_TXT2, false);
-    hb_sheet_row_static(pg.body, "Coverage", "Remote ID only; silent drones unseen", "no optical", HB_C_TXT2, false);
+    hb_sheet_row_static(pg.body, "Coverage", "Remote ID, over Wi-Fi only; no BLE side in this build", "no optical", HB_C_TXT2, false);
 
     {
         const char *acts[1] = { hb_sheet_back_word() };
