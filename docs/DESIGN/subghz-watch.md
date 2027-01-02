@@ -69,7 +69,7 @@ that no code path writes TX. That rule is stated here so the driver's review has
    per burst: start time, RSSI, duration, and the envelope as a bounded sample buffer. The band bounds come from a new
    `hb_region` sub-GHz table, so the sweep cannot hop outside the windows the survey names. Every function is
    receive-only and the file carries the sentence that says so.
-2. **The core, which does not need the radio.** `hb_burst.c`: the descriptor type, the modulation guess from the
+2. **The core, which does not need the radio.** `hb_burst`: the descriptor type, the modulation guess from the
    envelope (OOK's two-level histogram against FSK's spread), the repetition interval from successive bursts of the same
    fingerprint, and the learn table - a named fingerprint that later bursts are matched against. All of it is arithmetic
    on a descriptor, so a host test feeds synthetic envelopes and the classifier is proved without a board. This is the
@@ -104,7 +104,7 @@ that no code path writes TX. That rule is stated here so the driver's review has
 Nothing in this commit ships a page. What this study establishes is that A10's page cannot be honest before the driver
 exists, that the driver is a receive-only register path with a band table behind it, and that the classifier, the
 interval estimator and the learn table are arithmetic that can be built and proved on this box first. The next unit is
-`hb_burst.c` with its suite; the page follows the driver, and the driver is the queue row.
+`hb_burst` with its suite; the page follows the driver, and the driver is the queue row.
 
 This document is not a claim that the part cannot receive: it is a claim about what the tree can ask it, which today is
 one VERSION register.

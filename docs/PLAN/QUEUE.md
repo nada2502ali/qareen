@@ -1363,4 +1363,4 @@ The reason it is a row rather than a change: the device build would compile the 
 
 The reason it is a row rather than a change: it is a driver against a part that is on no board attached to this machine, so every gate would read green over a register sequence nobody watched arrive. A8's BLE half is the same shape one layer up.
 
-*What it closes on:* `hb_hal_subghz_tune()`, `hb_hal_subghz_rx()` and `hb_hal_subghz_burst()` exist and are receive-only, a board with the part answers them, and a frame of the burst list drawn from that capture sits beside the empty one. The classifier, the interval estimator and the learn table are the half that does not wait: they are arithmetic on a descriptor and land as `hb_burst.c` with its suite.
+*What it closes on:* `hb_hal_subghz_tune()`, `hb_hal_subghz_rx()` and `hb_hal_subghz_burst()` exist and are receive-only, a board with the part answers them, and a frame of the burst list drawn from that capture sits beside the empty one. The classifier, the interval estimator and the learn table are the half that does not wait: they are arithmetic on a descriptor and land as `hb_burst` with its suite.
