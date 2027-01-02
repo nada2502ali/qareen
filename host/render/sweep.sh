@@ -403,6 +403,27 @@ for b in $BOARDS; do
           echo "FAIL $b app $a: the watching frame does not say what that state must say"; fail=$((fail+1))
         fi
         ;;
+      drone)
+        # A8: a drone that named itself, and the same drone with its pack cut off inside a message. Both are states the
+        # page must draw: a decoded row with the ID, the operator flag and a distance marked as an estimate, and a row
+        # that says the advert was seen and what it said did not arrive - the survey's broken case, drawn rather than
+        # dropped. The empty frame above stays: a sweep that heard no Remote ID is a state too, and it is the one that
+        # must not read as "no drone".
+        HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE=drone HB_FRAME_SUFFIX=full HB_OUT_DIR="$BO" \
+            "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-full.layout" ]; then
+          echo "FAIL $b app $a: the populated frame was not written"; fail=$((fail+1))
+        elif ! python3 check_populated.py "$a" "$BO/app-$a-full.layout"; then
+          echo "FAIL $b app $a: the populated frame is not populated"; fail=$((fail+1))
+        fi
+        HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE=drone-partial HB_FRAME_SUFFIX=incomplete HB_OUT_DIR="$BO" \
+            "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the incomplete frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-incomplete.layout" ]; then
+          echo "FAIL $b app $a: the incomplete frame was not written"; fail=$((fail+1))
+        elif ! python3 check_populated.py "$a-incomplete" "$BO/app-$a-incomplete.layout"; then
+          echo "FAIL $b app $a: the incomplete frame does not say what that state must say"; fail=$((fail+1))
+        fi
+        ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
         if [ ! -e "$BO/app-$a-full.layout" ]; then

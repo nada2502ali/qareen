@@ -18,6 +18,7 @@ void hb_app_neighbour_register(void);
 void hb_app_my_network_register(void);
 void hb_app_tracker_register(void);
 void hb_app_surv_register(void);
+void hb_app_drone_register(void);
 void hb_app_mission_register(void);
 void hb_app_recon_register(void);
 void hb_app_settings_register(void);
@@ -43,6 +44,7 @@ void hb_apps_register_all(void)
     hb_app_my_network_register();
     hb_app_tracker_register();
     hb_app_surv_register();
+    hb_app_drone_register();
     hb_app_csi_register();
     hb_app_monitor_register();
     // Offensive (gated)

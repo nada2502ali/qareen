@@ -415,6 +415,64 @@ static void cap_deliver(const char *what, void (*cb)(const uint8_t *, int, int8_
         cb(f, (int)cap_beacon(f, "printer-2", other, false, false, false), -77, 6);
     }
 
+    /* A8: a drone's Remote ID beacon. The vendor element (221, OUI FA-0B-BC, type 0x0D) carries a message pack: a Basic
+     * ID naming the drone, a Location/Vector with its position and altitude, and a System message with the operator's
+     * position - the three the page draws a row from. The addresses are the drone's own and the frames are the ones the
+     * app's callback would receive from the radio, so the page draws from the decoder rather than from a number a stub
+     * returned. "drone-partial" is the same drone with the pack cut off inside its second message, which is the state
+     * the survey asks the page to draw rather than drop. */
+    if (what && (!strcmp(what, "drone") || !strcmp(what, "drone-partial"))) {
+        static const uint8_t drone[6] = { 0x3C, 0x5A, 0xB4, 0x77, 0x88, 0x99 };
+        uint8_t b[128];
+        memset(b, 0, sizeof b);
+        b[0] = 0x80;                                   /* management, beacon */
+        memset(b + 4, 0xFF, 6);
+        memcpy(b + 10, drone, 6);
+        memcpy(b + 16, drone, 6);
+        size_t at = 36;
+        b[at++] = 0;                                   /* SSID */
+        b[at++] = 9;
+        memcpy(b + at, "drone-rid", 9);
+        at += 9;
+        b[at++] = 221;                                 /* vendor specific: Remote ID */
+        const size_t len_at = at++;
+        b[at++] = 0xFA;
+        b[at++] = 0x0B;
+        b[at++] = 0xBC;
+        b[at++] = 0x0D;
+        const size_t pack_at = at;
+
+        /* Basic ID: serial 1596F3A2B7C94D01E5 */
+        b[at] = (uint8_t)((0 << 4) | 2);
+        b[at + 1] = 1;
+        memcpy(b + at + 2, "1596F3A2B7C94D01E5", 18);
+        at += 25;
+        /* Location/Vector: 51.5000000 N, 0.1200000 W, 300 m geodetic, 120 m above take-off, 12.5 m/s */
+        b[at] = (uint8_t)((1 << 4) | 2);
+        b[at + 2] = 180;
+        b[at + 3] = 50;
+        b[at + 4] = (uint8_t)(63 + 4);
+        const int32_t lat = 515000000, lon = -1200000;
+        for (int k = 0; k < 4; k++) b[at + 5 + k] = (uint8_t)((uint32_t)lat >> (8 * k));
+        for (int k = 0; k < 4; k++) b[at + 9 + k] = (uint8_t)((uint32_t)lon >> (8 * k));
+        b[at + 15] = (uint8_t)(2600 & 0xFF);
+        b[at + 16] = (uint8_t)(2600 >> 8);
+        b[at + 17] = (uint8_t)(2400 & 0xFF);
+        b[at + 18] = (uint8_t)(2400 >> 8);
+        at += 25;
+        /* System: the operator's position, with the flag that says the field is one */
+        b[at] = (uint8_t)((4 << 4) | 2);
+        b[at + 1] = 0x01;
+        const int32_t op_lat = 515010000, op_lon = -1201000;
+        for (int k = 0; k < 4; k++) b[at + 2 + k] = (uint8_t)((uint32_t)op_lat >> (8 * k));
+        for (int k = 0; k < 4; k++) b[at + 6 + k] = (uint8_t)((uint32_t)op_lon >> (8 * k));
+        at += 25;
+
+        if (!strcmp(what, "drone-partial")) at = pack_at + 25 + 9;   /* cut off inside the location message */
+        b[len_at] = (uint8_t)(at - pack_at + 4);
+        cb(b, (int)at, -61, 6);
+    }
+
     /* A deauthentication burst from one address to the broadcast address: the shape a disconnection attack has. */
     if (what && !strcmp(what, "deauth")) {
         for (int i = 0; i < 30; i++) cb(f, (int)cap_deauth(f, twin_a, bcast, 7), -45, 6);

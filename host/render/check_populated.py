@@ -30,6 +30,11 @@ REQUIRED = {
     # A7: frames heard and none of them a camera signature. The page has a measurement and nothing in it, which is a
     # different state from the empty frame (nothing heard) and from the alert (signatures in it).
     "surv-watching": ["heard 6 frame(s)", "no camera signature among them", "signatures only"],
+    # A8: the drone's own ID, the operator position it broadcast, and the distance drawn as an estimate
+    "drone": ["1596F3A2B7C94D01E5", "operator position broadcast", "estimate from signal strength"],
+    # A8: the survey's broken case - the advert was seen and its message did not arrive in full. The row keeps the ID the
+    # Basic ID message did carry and says what is missing, and the band still counts the drone it saw.
+    "drone-incomplete": ["1596F3A2B7C94D01E5", "advert seen, message incomplete", "Remote ID only"],
     # A6: the state a page can reach and the record did not show. Once is a row with no alert; refused is the scan
     # saying why it did not run, which is the difference between an empty airspace and a scan that never happened.
     "tracker-once": ["Find My tag", "watch", "advertisements only"],
@@ -58,6 +63,8 @@ BAND = {
     "surv": "2 High, 2 Medium, 0 Low",
     "surv-refused": "refused: this device could not check the image it booted",
     "surv-watching": "heard 6 frame(s)",
+    "drone": "1 drone(s) broadcasting an ID",
+    "drone-incomplete": "1 drone(s) broadcasting an ID",
     "tracker-refused": "the scan failed, so nothing was heard",
 }
 

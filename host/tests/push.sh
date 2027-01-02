@@ -12,30 +12,20 @@
 # "error:" from idf.py build. It does not run the binary - there is no board.
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
-# The gate set first. It is not fast - 153 gates, a 635-frame sweep and 101 suites, about fifteen minutes on the box
-# that builds the frames (measured 2027-01-02) - and the sentence here called it four seconds for as long as that had
-# stopped being true. It is still the set that catches everything the host can see, which is why it runs.
-# The list is read out of the Makefile's GATES block rather than restated here: a second list is the defect the
-# suite runner was rewritten to remove, and a gate added there has to be in this set by construction.
-fast=$(cd "$root/host/render" && python3 - <<'PYFAST'
-import re
-s = open("Makefile", encoding="utf-8").read()
-block = s.split("GATES :=", 1)[1].split("\n\n", 1)[0]
-items = re.findall(r'(\S+)="([^"]*)"', block)
-print(" ".join('%s="%s"' % (k, v) for k, v in items if k not in ("protected", "device-build", "negative-controls-a", "negative-controls-b")))
-PYFAST
-)
+# The gate set first, and it is the whole set: the tests target runs host/tools/gates/run.py with GATES_RUN, which
+# defaults to --all, so the list this script used to derive from the Makefile's GATES block was never read by anything
+# and the door has always run every gate. Measured on 2027-01-02: 153 gates, a 655-frame sweep and 102 suites, about
+# twenty-five minutes on the box that builds the frames.
+#
+# It is resumable, and that is not a convenience here. On 2027-01-02 four door runs were cut by a sandbox restart
+# within a minute of the push, and each one began again at the first gate because the runner's record was thrown away.
+# The record is keyed by the tree, so a resumed run reads only the gates this tree has not had read, and a cut costs
+# the gates that were left rather than the ones that had already passed.
+door_gates=/tmp/hb-door-gates-$(git -C "$root" rev-parse --short HEAD).jsonl
 # The code graph is built by Joern, which is not on every box, so its age is reported rather than enforced: a gate
 # that refuses a push until someone installs a toolchain is a wall nobody here can take down. The map todo promises
 # "current whenever regenerated, and its age always stated", and this is the stated half.
 sh "$root/host/tools/graph/age.sh" || true
-# An empty derivation is a refused push, not a green one: if the GATES block ever stops looking the way this reads it,
-# the fast set becomes nothing and every gate passes because none ran. The runner refuses an empty set too; this is the
-# second lock on the same door, because this is the door a push walks through.
-if [ -z "${fast// /}" ]; then
-    echo "push: refused - no fast gates were derived from the Makefile's GATES block, so nothing was checked."
-    exit 1
-fi
 # The suites run with the gates, not instead of them: the runner counts an empty suite list as a failure, and it
 # is right to - a run that proved nothing is not a pass.
 # Q515: the suites that declare a dependency are provisioned before they run. A skip now fails the run, so this is what
@@ -52,8 +42,8 @@ if ! make -s -C "$root/host/render" lvgl-archive >/tmp/push-lvgl.log 2>&1; then
   echo "push: refused - the lvgl archive the widget-state suite declares could not be built; see /tmp/push-lvgl.log"
   exit 1
 fi
-if ! make -s -C "$root/host/render" tests GATES="$fast"; then
-    echo "push: refused - the fast gate set is red. A push gate that lets a red set out is a build check with a"
+if ! make -s -C "$root/host/render" tests GATES_RUN="--all --resume $door_gates"; then
+    echo "push: refused - the gate set is red. A push gate that lets a red set out is a build check with a"
     echo "push: misleading name; fix the set and push again."
     exit 1
 fi
