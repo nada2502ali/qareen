@@ -27,6 +27,9 @@ REQUIRED = {
     "surv": ["Hikvision", "High", "2027-01-01", "signatures only"],
     # A7: the radio this page could not take, said as a refusal rather than drawn as an empty room
     "surv-refused": ["refused", "signatures only"],
+    # A7: frames heard and none of them a camera signature. The page has a measurement and nothing in it, which is a
+    # different state from the empty frame (nothing heard) and from the alert (signatures in it).
+    "surv-watching": ["heard 6 frame(s)", "no camera signature among them", "signatures only"],
     # A6: the state a page can reach and the record did not show. Once is a row with no alert; refused is the scan
     # saying why it did not run, which is the difference between an empty airspace and a scan that never happened.
     "tracker-once": ["Find My tag", "watch", "advertisements only"],
@@ -54,6 +57,7 @@ BAND = {
     # two High rows (Hikvision and Dahua), one Medium (Tuya) and one Low (the default network name)
     "surv": "2 High, 2 Medium, 0 Low",
     "surv-refused": "refused: this device could not check the image it booted",
+    "surv-watching": "heard 6 frame(s)",
     "tracker-refused": "the scan failed, so nothing was heard",
 }
 

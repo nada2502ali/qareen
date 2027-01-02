@@ -392,6 +392,16 @@ for b in $BOARDS; do
         elif ! python3 check_populated.py "$a-refused" "$BO/app-$a-refused.layout"; then
           echo "FAIL $b app $a: the refused frame does not say what that state must say"; fail=$((fail+1))
         fi
+        # A7: the watching state, which is the page's third reading of a sweep it did make: frames heard and none of
+        # them a camera signature. The empty frame above heard nothing at all, and the populated one heard signatures,
+        # so this is the state between them and the only one with no frame until now.
+        HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE=surv-plain HB_FRAME_SUFFIX=watching HB_OUT_DIR="$BO" \
+            "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the watching frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-watching.layout" ]; then
+          echo "FAIL $b app $a: the watching frame was not written"; fail=$((fail+1))
+        elif ! python3 check_populated.py "$a-watching" "$BO/app-$a-watching.layout"; then
+          echo "FAIL $b app $a: the watching frame does not say what that state must say"; fail=$((fail+1))
+        fi
         ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }

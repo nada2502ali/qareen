@@ -94,11 +94,30 @@ every state. `HB_RULE_SURVEILLANCE` is the record, written once per address for 
 Read as pixels on t-deck: the populated frame is ALERT, "2 High, 2 Medium, 0 Low in 0 s", with Hikvision and Dahua High,
 Tuya and a camera's default name Medium, a Table row "2027-01-01, 27 prefixes" and Coverage "signatures only; asleep
 cameras unseen" / "no optical". The refused frame is DEGRADED, "refused: this device could not check the image it
-booted", with the table and coverage rows under it.
+booted", with the table and coverage rows under it. The empty frame is UNMEASURED, "heard no frame at all, no camera
+signature yet - not the same as no camera", over the same table and coverage rows: a monitor that took the radio and
+heard nothing is not a room with no camera in it, and the page says which of the two it is.
+
+**The unmeasured state had a frame all along, and this document said it did not (corrected 2027-01-02).** A capture that
+delivers nothing - the fixture's `surv-none` - draws the empty frame byte for byte: the two files came out with the same
+hash on all five boards. That is the state's own frame, and a second name for the same picture is not a second state's
+frame. What the empty frame could not say was the span: the band read "heard 0 frame(s) in 0 s", and the span is the
+distance between the first frame and the last, so with no frames it claimed a sweep that lasted no time. It now says
+"heard no frame at all". The populated frame still reads "in 0 s" for a reason that belongs to the fixture and not to
+the page: it delivers its four sightings at one instant, so the span between them is zero - a capture that spaced them
+would read differently, and no claim here rests on the zero.
+
+The third reading is WATCHING, and it landed on 2027-01-02: six beacons from four prefixes the registry assigns to
+other makers, with names no camera ships by default, so the page has a measurement to report and nothing in it. Read as
+pixels on t-deck, the band carries "heard 6 frame(s) in 0 s, no camera signature among them" over Signatures "none yet",
+the Table row and the Coverage row. That is the state between the empty frame and the alert, and it was the one state
+of the page with no frame until the capture that produces it existed. Its zero span is the fixture's for the same
+reason the alert frame's is: the capture delivers at one instant, and the page reports the distance between the first
+frame and the last.
 
 What is not here, and the page says so rather than leaving it out: the BLE side (the company identifiers and service
 UUIDs the survey names are the Bluetooth SIG's, not the IEEE registry's, so no row exists for the glasses or the
-skimmers), the optical path, and the unmeasured state as a frame of its own.
+skimmers), and the optical path.
 
 ## What the page must say it cannot see, in the page's own words
 

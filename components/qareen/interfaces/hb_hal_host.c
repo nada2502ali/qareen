@@ -401,6 +401,20 @@ static void cap_deliver(const char *what, void (*cb)(const uint8_t *, int, int8_
         cb(f, (int)cap_beacon(f, "IPC-cam-3", named, false, false, false), -80, 6);
     }
 
+    /* A7: the watching state - frames heard and none of them a camera signature. Four addresses from the registry's
+     * assignments to other makers, and names no camera ships by default, so the page has a measurement to report and
+     * nothing in it: the state between the empty frame and the alert, which no other capture here produces. */
+    if (what && !strcmp(what, "surv-plain")) {
+        static const uint8_t tpl[6]   = { 0x00, 0x0A, 0xEB, 0x11, 0x22, 0x06 };
+        static const uint8_t hua[6]   = { 0x00, 0x18, 0x82, 0x11, 0x22, 0x07 };
+        static const uint8_t brk[6]   = { 0x00, 0x0B, 0x86, 0x11, 0x22, 0x08 };
+        static const uint8_t other[6] = { 0x00, 0x09, 0x5B, 0x11, 0x22, 0x09 };
+        for (int i = 0; i < 2; i++) cb(f, (int)cap_beacon(f, "lab-net", tpl, true, false, true), -51, 6);
+        for (int i = 0; i < 2; i++) cb(f, (int)cap_beacon(f, "guest-2", hua, true, false, true), -63, 6);
+        cb(f, (int)cap_beacon(f, "office-5g", brk, true, false, true), -70, 6);
+        cb(f, (int)cap_beacon(f, "printer-2", other, false, false, false), -77, 6);
+    }
+
     /* A deauthentication burst from one address to the broadcast address: the shape a disconnection attack has. */
     if (what && !strcmp(what, "deauth")) {
         for (int i = 0; i < 30; i++) cb(f, (int)cap_deauth(f, twin_a, bcast, 7), -45, 6);

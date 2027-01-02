@@ -203,8 +203,16 @@ static void sentence(sv_state_t st, char *out, size_t cap)
     char span[16];
     span_words(s_last_ms > s_first_ms ? s_last_ms - s_first_ms : 0, span, sizeof span);
     if (st == SV_UNMEASURED) {
-        snprintf(out, cap, "heard %u frame(s) in %s, no camera signature yet - not the same as no camera",
-                 (unsigned)s_frames, span);
+        /* Zero frames has no span to report: the span is the distance between the first frame and the last, and with no
+         * frames it read "in 0 s", which says the sweep lasted no time rather than that nothing arrived in it. The
+         * unmeasured frame is where that shows - the sentence is the whole reason that state exists - so the zero case
+         * says what it heard in words instead of dividing nothing by nothing. */
+        if (s_frames == 0) {
+            snprintf(out, cap, "heard no frame at all, no camera signature yet - not the same as no camera");
+        } else {
+            snprintf(out, cap, "heard %u frame(s) in %s, no camera signature yet - not the same as no camera",
+                     (unsigned)s_frames, span);
+        }
         return;
     }
     if (!s_nhits && !s_more) {
