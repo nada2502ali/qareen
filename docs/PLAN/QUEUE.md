@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is this queue, which is the only ordering the repository holds: the plan documents it was written from were his working notes and left the repository in `6a37803f`.
 
-82 items: 46 closed, 1 partly done, 35 open, counted from the **State:** line on each item below, at fe9037b3.
+83 items: 46 closed, 1 partly done, 36 open, counted from the **State:** line on each item below, at 38c81843.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1358,3 +1358,9 @@ removed. A rule that only reports overlaps is a report; this one has to be a gat
 The reason it is a row rather than a change: the device build would compile the flag and every gate would read green, and nothing in the set would have watched a real extended report reach the parser. That is the shape of claim this project refuses - a green from an artifact the sweep did not build, one layer down.
 
 *What it closes on:* a board running this build hears a Remote ID advertisement over BLE and the page draws the row from it, with the frame from that capture beside the Wi-Fi one; or a decision that the Wi-Fi half plus the coverage line is the module, written in `docs/DESIGN/drone-watch.md`, at which point this row closes as a decision and not as work.
+
+**82. A10's page waits on the CC1101's receive path, and the path is a register write the tree does not have.** `subghz` **State:** open. `docs/DESIGN/subghz-watch.md` measures it: the part is probed by reading VERSION (0x31) at `hb_hal_board.c:181` and the only helper beside it is `cc1101_read_reg()`, so the tree can ask the chip one question and set nothing on it. `hb_hal_subghz_status()` says so in its own words - "CC1101 answers on SPI, no receive path yet". Everything that makes a burst a burst (the demodulated envelope on GDO0/GDO2 in asynchronous serial mode, the channel registers for the three windows, the RSSI read while a burst is arriving) needs a write path, and a page drawn before it would draw rows nothing produced.
+
+The reason it is a row rather than a change: it is a driver against a part that is on no board attached to this machine, so every gate would read green over a register sequence nobody watched arrive. A8's BLE half is the same shape one layer up.
+
+*What it closes on:* `hb_hal_subghz_tune()`, `hb_hal_subghz_rx()` and `hb_hal_subghz_burst()` exist and are receive-only, a board with the part answers them, and a frame of the burst list drawn from that capture sits beside the empty one. The classifier, the interval estimator and the learn table are the half that does not wait: they are arithmetic on a descriptor and land as `hb_burst.c` with its suite.
