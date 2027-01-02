@@ -4937,3 +4937,24 @@ because the URL half was already enforced twice.
 **Why it is a rule.** The tree says what it proves in one place - `GATES :=` in `host/render/Makefile` - and that list is
 cheaper to read than a checker is to write. Reading the source tells you what the code does; reading the gate list tells
 you what the build will not let the code do, which is the question a new check exists to answer.
+
+## 2027-01-02: the set cannot fail on a file it does not compile
+
+**Rule.** A host suite green over a source says nothing about whether that source builds for the device. Device-only
+sources are compiled by the device build and by nothing else, so the device build is not a formality at the end of the
+door - it is the only gate that reads them at all.
+
+**What it cost.** Two catches in one commit, both on files the 104-suite host set had already passed. The first: a
+missing include in a branch only the device compiles. The second: `esp_random` called with `esp_system.h` included, where
+the declaration lives in `esp_random.h` - the host build had its own stub, so the host set compiled a call the device
+toolchain would reject. Neither was visible to any host gate, and the set read green on both.
+
+**Fix.** Nothing in the gates; the lesson is about what they can reach. The device build stays the last step of the door
+and its failure is a refusal, not a warning, because a set that reads 149 green on a tree the device cannot compile is
+the artifact lesson one layer down: an earlier entry here is a gate reading an artifact it had not built, and this is a
+set reading a file it does not build. The habit that follows: after touching a device-only source, run the device build
+first and the host set second, not the other way round.
+
+**Why it is a rule.** The same failure shape as the entries above, and the one that is easiest to talk yourself out of -
+the set was green, the suites ran, the number was real. A number that names its population is honest only if the
+population is the one the claim needs. "104 suites, 0 failed" is true and does not say the firmware compiles.
