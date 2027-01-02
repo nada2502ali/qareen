@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is this queue, which is the only ordering the repository holds: the plan documents it was written from were his working notes and left the repository in `6a37803f`.
 
-83 items: 46 closed, 1 partly done, 36 open, counted from the **State:** line on each item below, at a650ec53.
+83 items: 46 closed, 1 partly done, 36 open, counted from the **State:** line on each item below, at cde6aa56.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -14,6 +14,8 @@ who finds a comment citing item 26 has to find item 26 here. Blocks move to keep
 never change.
 
 # The queue: what the firmware needs next, in the order it should be done
+
+**The defence track is hardware-bound, and the wall is a board.** Measured on 2027-01-02: A10 SUB-GHZ WATCH and A11 JAM WATCH both read the CC1101, and the tree can ask that part one question - its VERSION register - because no register write exists (`docs/DESIGN/subghz-watch.md`, `docs/DESIGN/jam-watch.md`, item 82). A12 ULTRASONIC WATCH needs a microphone field in the board schema, a capture path and an FFT, none of which exist, and its own condition is a capsule measurement on a real board (`docs/DESIGN/ultrasonic-watch.md`). A8's BLE half waits on a board for the same reason (item 81). So four of the survey's twelve defence modules are stopped by hardware and not by effort: the arithmetic that can be proved here is held as patches (A10's at item 82), and the next shipping item is the SD card and terminal work, which needs no radio at all.
 
 ## Added 2026-12-13, behind the sheet work
 

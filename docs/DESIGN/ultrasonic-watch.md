@@ -53,12 +53,18 @@ insists must be measured.
 
 ## The effect, decided
 
-`HB_EFFECT_RADIO_RX` is the wrong name for a microphone and the tree's effect list has nothing acoustic in it. The
-nearest honest choice is to record the finding under the same receive-only effect the radio detectors use - the page
-receives, it does not emit - and to say in the study that the effect list has no acoustic member yet. A microphone that
-listens is not a radio, and a reader who saw `RADIO_RX` on an ultrasonic page would be misled about what was opened. This
-is a schema question for the owner, not a number to pick quietly: the alternatives are a new effect, or a name that says
-"receive" without saying "radio".
+`HB_EFFECT_ACOUSTIC_RX`, a new member of the effect list with its own words, decided by the owner on 2027-01-02. The
+alternative - drawing `HB_EFFECT_RADIO_RX` on a microphone page - is the defect this project keeps closing: the record
+naming an act nobody chose. A reader of the chain will see an acoustic receive and not a radio one, which is what
+happened.
+
+## The privacy promise, decided and enforced
+
+Decided by the owner on 2027-01-02, and it is a constraint on the code before it is a sentence on the page: the capture
+is bounded to the analysis window, nothing is written to storage, and the page says so in its own voice. The order is
+deliberate - the code is made true first, and then a gate fails the build if the capture ever starts keeping the window
+or a write of sample data appears in the path. A promise drawn on a page and enforced nowhere is the sentence-in-the-tree
+defect with a person's privacy behind it.
 
 ## Plan, in the order the dependencies allow
 
