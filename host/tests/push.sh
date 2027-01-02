@@ -62,6 +62,16 @@ if [ $? -ne 0 ]; then
     echo "push: refused - device-build did not pass, so this tree has not been compiled for the chip."
     exit 1
 fi
+# The image the build just produced, measured before the push. image-fit is in the set above and reads UNRUN there by
+# construction: the device build has to run last among the gates, because it rewrites the header every frame is stamped
+# from, so the set cannot measure an image the tree has not built yet. CI measures it in the job that holds the image
+# (Q825); this is the same measurement on the door, which is where a tree that no longer fits the smallest board would
+# otherwise leave. The gate names the board, the image size and the partition size in one sentence, and a refusal here
+# is the same refusal: the push does not go.
+if ! ( cd "$root" && python3 host/tests/check_image_fit.py ); then
+    echo "push: refused - the image does not fit a board it is built for; the line above names the board and the overrun."
+    exit 1
+fi
 if [ -n "$(git -C "$root" status --porcelain)" ]; then
     echo "push: refused - the tree is not clean, so what is pushed would not be the tree that was built:"
     git -C "$root" status --porcelain | head -10
