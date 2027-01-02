@@ -142,6 +142,54 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
     return n;
 }
 bool hb_hal_ble_present(void) { return true; }
+/* A9: the advertising watch on a box with no radio. Three captures, and the third is the one the page exists for:
+ *   quiet          a room's ordinary traffic - a handful of phones and buds, six addresses, twelve advertisements in 20 s
+ *   spam           a flood: 61 addresses, 240 advertisements in 20 s, every one of them a pairing offer
+ *   spam-degraded  the same flood through a radio that was shared and only listening for 8 of the 20 s, so it saw 96 of
+ *                  them. The rate over the scanned time is the same 12/s; the rate over the window looks like 4.8/s and
+ *                  would keep a page quiet through a flood. That is the case the division exists for. */
+hb_result_t hb_hal_ble_watch(void (*cb)(const uint8_t *, uint8_t, int8_t, const uint8_t[6]), uint32_t ms,
+                             uint32_t *scanned_ms)
+{
+    if (scanned_ms) *scanned_ms = 0;
+    if (!cb) return HB_ERR;
+    const char *mode = getenv("HB_FAKE_BLE");
+    if (mode && !strcmp(mode, "refused")) return HB_ERR;
+    const bool spam = mode && (!strcmp(mode, "spam") || !strcmp(mode, "spam-degraded"));
+    const bool degraded = mode && !strcmp(mode, "spam-degraded");
+    /* No capture asked for is the true empty state: the window ran and nothing was in the air. It is a completed
+     * window with no advertisement, not a zero-length one - a page handed a window it never listened to would have to
+     * guess, and guessing is what this fixture exists to prevent. */
+    if (!mode || !strcmp(mode, "silent")) {
+        if (scanned_ms) *scanned_ms = ms < 20000u ? ms : 20000u;
+        return HB_OK;
+    }
+    if (!spam && strcmp(mode, "quiet") && strcmp(mode, "other") && strcmp(mode, "tracker") && strcmp(mode, "once"))
+        return HB_OK;
+    /* The three payload classes, as the bytes an advertisement carries. Each is one AD structure with its length octet. */
+    static const uint8_t APPLE[] = { 0x05, 0xFF, 0x4C, 0x00, 0x0F, 0x19, 0x00 };  /* company 0x004C, type 0x0F */
+    static const uint8_t FASTPAIR[] = { 0x05, 0x16, 0x2C, 0xFE, 0xAA, 0xBB, 0x00 }; /* service data, UUID 0xFE2C */
+    static const uint8_t SWIFT[] = { 0x05, 0xFF, 0x06, 0x00, 0x03, 0x01, 0x00 };    /* company 0x0006 */
+    const uint32_t window = 20000;
+    uint32_t n_adv = spam ? 240 : 12;
+    uint32_t n_addr = spam ? 61 : 6;
+    if (degraded) { n_adv = 96; n_addr = 41; }
+    for (uint32_t i = 0; i < n_adv; i++) {
+        /* One address per sender, held for the whole capture: the first version folded the loop counter into the
+         * second byte, so every advertisement came from a new address and the page counted 240 senders where the
+         * capture had 61 - the frame said so before I did. */
+        uint8_t addr[6] = { (uint8_t)(0x40 + (i % n_addr)), 0x10, 0x11, 0x22, 0x33, 0x44 };
+        /* A flood is one class, not three: the published tools pick a payload and send it from every address they
+         * rotate. The first version spread the fixture's advertisements across the three classes, so each class ran at
+         * a third of the rate and the page drew a quiet room through a flood - the frame caught it. The quiet capture
+         * still spreads them, because an ordinary room has all three kinds in it. */
+        const uint8_t *payload = spam ? APPLE : (i % 3 == 0) ? APPLE : (i % 3 == 1) ? FASTPAIR : SWIFT;
+        cb(payload, (uint8_t)sizeof APPLE, (int8_t)(-60 - (int)(i % 12)), addr);
+    }
+    if (scanned_ms) *scanned_ms = degraded ? 8000 : (ms < window ? ms : window);
+    return HB_OK;
+}
+
 hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c)
 {
     (void)t;

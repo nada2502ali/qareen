@@ -36,6 +36,16 @@ REQUIRED = {
     # A8: the survey's broken case - the advert was seen and its message did not arrive in full. The row keeps the ID the
     # Basic ID message did carry and says what is missing, and the band still counts the drone it saw.
     "drone-incomplete": ["1596F3A2B7C94D01E5", "advert seen, message incomplete", "no BLE side in this build"],
+    # A9: the three classes on the page with nothing in the air, and the coverage line that says what a legacy scan
+    # cannot see. The empty frame must not read as an empty room either: it says what it heard nothing of.
+    "spam": ["Apple Continuity", "Fast Pair", "Swift Pair", "no pairing offer of the three kinds",
+             "legacy advertisements only"],
+    # A9: the flood - 240 advertisements of the three pairing classes from 61 addresses in 20 s, 12 a second
+    "spam-flood": ["240", "61 address(es)", "legacy advertisements only"],
+    # A9: the same flood through a radio that listened for 8 of the 20 s. The counts are a floor, and the page says so
+    # on the sentence the state is named for.
+    "spam-degraded": ["listened for 8 of 20 s", "these counts are a floor", "41 address(es)",
+                      "legacy advertisements only"],
     # A6: the state a page can reach and the record did not show. Once is a row with no alert; refused is the scan
     # saying why it did not run, which is the difference between an empty airspace and a scan that never happened.
     "tracker-once": ["Find My tag", "watch", "advertisements only"],
@@ -67,6 +77,10 @@ BAND = {
     "drone": "1 drone(s) broadcasting an ID",
     "drone-incomplete": "1 drone(s) broadcasting an ID",
     "tracker-refused": "the scan failed, so nothing was heard",
+    # A9: the window ran and nothing was in the air
+    "spam": "no pairing offer of the three kinds in 20 s",
+    "spam-flood": "240 pairing offer(s) of one kind from 61 address(es)",
+    "spam-degraded": "listened for 8 of 20 s, so these counts are a floor",
 }
 
 

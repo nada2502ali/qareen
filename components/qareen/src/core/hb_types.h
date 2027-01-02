@@ -4,7 +4,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define HB_MAX_APPS      24
+/* A9: 24 was the number of pages the build registered, so the table was full and the twenty-fifth registration - this
+ * build's BLE spam page - was refused with out of memory and dropped, taking two later pages with it: the sweep drew
+ * 'recon' and 'settings' scenes with no page at all. 26 holds the 25 pages this build registers and leaves a slot spare,
+ * so the next page added is a page and not a subtraction. */
+#define HB_MAX_APPS      26
 #define HB_MAX_SUBS      16
 #define HB_LOG_RING      160
 #define HB_NAME_LEN      24

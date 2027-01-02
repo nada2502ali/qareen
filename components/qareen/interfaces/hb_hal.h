@@ -307,6 +307,13 @@ const char *hb_hal_net_last_refusal(void);
 bool hb_hal_ble_present(void);
 hb_result_t hb_hal_ble_scan(uint32_t ms, size_t *count);
 size_t hb_hal_ble_results(hb_ble_dev_t *out, size_t max);
+/* A9: every advertisement report as it arrives, for a window of `ms`. The table above keeps one row per address, overwrites
+ * that row on the next sighting and stops at the HAL's own cap, so a page that reads the table cannot count a flood: the
+ * rate is exactly the thing the table throws away. This hands the page the reports themselves, and returns in
+ * `scanned_ms` how long the radio was actually scanning, which is the fact a page must show when the radio is shared and
+ * a smaller flood and a lower duty look the same. Receive-only, like the scan it wraps. */
+hb_result_t hb_hal_ble_watch(void (*cb)(const uint8_t *data, uint8_t len, int8_t rssi, const uint8_t addr[6]),
+                             uint32_t ms, uint32_t *scanned_ms);
 
 // --- gpio --------------------------------------------------------------------
 hb_result_t hb_hal_gpio_config(int pin, bool output);

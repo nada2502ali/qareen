@@ -424,6 +424,25 @@ for b in $BOARDS; do
           echo "FAIL $b app $a: the incomplete frame does not say what that state must say"; fail=$((fail+1))
         fi
         ;;
+      spam)
+        # A9: the flood, and the same flood through a radio that was shared and listened for 8 of the 20 s. The second is
+        # the case the page exists for: the same 12 a second, seen through a window that makes it look like 4.8, and a
+        # page that divided by the window instead of the time it listened would draw a quiet room through a flood.
+        HB_BOARD=$b HB_FAKE_BLE=spam HB_OUT_DIR="$BO" HB_FRAME_SUFFIX=flood \
+            "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the flood frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-flood.layout" ]; then
+          echo "FAIL $b app $a: the flood frame was not written"; fail=$((fail+1))
+        elif ! python3 check_populated.py "$a-flood" "$BO/app-$a-flood.layout"; then
+          echo "FAIL $b app $a: the flood frame does not say what that state must say"; fail=$((fail+1))
+        fi
+        HB_BOARD=$b HB_FAKE_BLE=spam-degraded HB_OUT_DIR="$BO" HB_FRAME_SUFFIX=degraded \
+            "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the degraded frame exited non-zero"; fail=$((fail+1)); }
+        if [ ! -e "$BO/app-$a-degraded.layout" ]; then
+          echo "FAIL $b app $a: the degraded frame was not written"; fail=$((fail+1))
+        elif ! python3 check_populated.py "$a-degraded" "$BO/app-$a-degraded.layout"; then
+          echo "FAIL $b app $a: the degraded frame does not say what that state must say"; fail=$((fail+1))
+        fi
+        ;;
       neighbour|deauth|rogueap|storm)
         HB_BOARD=$b HB_FAKE_APS=1 HB_CAPTURE="$a" HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: the populated frame exited non-zero"; fail=$((fail+1)); }
         if [ ! -e "$BO/app-$a-full.layout" ]; then

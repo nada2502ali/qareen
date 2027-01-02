@@ -14,6 +14,9 @@ static size_t s_ndev;
 static uint8_t s_addr_type;
 static volatile bool s_synced, s_done;
 static uint32_t s_duration_ms;
+/* A9: set only for the duration of a watch. The reports go to the caller instead of the table, because the table keeps
+ * one row per address and a flood is the one case where the addresses are the part that does not matter. */
+static void (*s_watch_cb)(const uint8_t *, uint8_t, int8_t, const uint8_t[6]);
 
 static void store_dev(const uint8_t *addr, uint8_t type, int8_t rssi, const uint8_t *data, uint8_t len)
 {
@@ -41,7 +44,8 @@ static int disc_cb(struct ble_gap_event *event, void *arg)
     (void)arg;
     if (event->type == BLE_GAP_EVENT_DISC) {
         struct ble_gap_disc_desc *d = &event->disc;
-        store_dev(d->addr.val, d->addr.type, d->rssi, d->data, d->length_data);
+        if (s_watch_cb) s_watch_cb(d->data, d->length_data, d->rssi, d->addr.val);
+        else store_dev(d->addr.val, d->addr.type, d->rssi, d->data, d->length_data);
     } else if (event->type == BLE_GAP_EVENT_DISC_COMPLETE) {
         s_done = true;
     }
@@ -59,18 +63,54 @@ static void host_task(void *param) { (void)param; nimble_port_run(); nimble_port
 
 bool hb_hal_ble_present(void) { return true; }
 
+static hb_result_t ensure_synced(void)
+{
+    if (s_synced) return HB_OK;
+    if (nimble_port_init() != ESP_OK) return HB_ERR_NO_HW;
+    ble_hs_cfg.sync_cb = on_sync;
+    ble_hs_cfg.reset_cb = on_reset;
+    nimble_port_freertos_init(host_task);
+    for (int i = 0; i < 300 && !s_synced; i++) vTaskDelay(pdMS_TO_TICKS(10));
+    if (!s_synced) { HB_LOGE("ble", "host did not sync"); return HB_ERR; }
+    return HB_OK;
+}
+
+/* A9: the same passive scan as hb_hal_ble_scan, with one difference that is the whole point of it: duplicates are not
+ * filtered. The scan above asks the controller to drop a repeat sighting of an address, which is right for a list and
+ * wrong for a rate - an address that emits two hundred advertisements a second is one row there and one report here. */
+hb_result_t hb_hal_ble_watch(void (*cb)(const uint8_t *, uint8_t, int8_t, const uint8_t[6]), uint32_t ms,
+                             uint32_t *scanned_ms)
+{
+    if (scanned_ms) *scanned_ms = 0;
+    if (!cb) return HB_ERR;
+    hb_result_t r = ensure_synced();
+    if (r != HB_OK) return r;
+    s_done = false;
+    s_watch_cb = cb;
+    struct ble_gap_disc_params p = {
+        .passive = 1, .filter_duplicates = 0, .itvl = 0x10, .window = 0x10,
+    };
+    int rc = ble_gap_disc(s_addr_type, (int16_t)(ms / 10), &p, disc_cb, NULL);
+    if (rc != 0) { s_watch_cb = NULL; HB_LOGE("ble", "watch start rc=%d", rc); return HB_ERR; }
+    uint32_t t = 0;
+    for (; t < ms + 500 && !s_done; t += 20) vTaskDelay(pdMS_TO_TICKS(20));
+    ble_gap_disc_cancel();
+    s_watch_cb = NULL;
+    /* The time the radio was actually scanning, measured rather than assumed: the scan is asked for ms and can end
+     * early or be cut short by the radio being needed elsewhere, and a page that divided by the asked-for window would
+     * report a duty the radio never ran at. */
+    if (scanned_ms) *scanned_ms = t < ms ? t : ms;
+    return HB_OK;
+}
+
 hb_result_t hb_hal_ble_scan(uint32_t ms, size_t *count)
 {
     if (count) *count = 0;
     s_ndev = 0;
     s_done = false;
-    if (!s_synced) {
-        if (nimble_port_init() != ESP_OK) return HB_ERR_NO_HW;
-        ble_hs_cfg.sync_cb = on_sync;
-        ble_hs_cfg.reset_cb = on_reset;
-        nimble_port_freertos_init(host_task);
-        for (int i = 0; i < 300 && !s_synced; i++) vTaskDelay(pdMS_TO_TICKS(10));
-        if (!s_synced) { HB_LOGE("ble", "host did not sync"); return HB_ERR; }
+    {
+        hb_result_t r = ensure_synced();
+        if (r != HB_OK) return r;
     }
     /* Passive for the same reason as the Wi-Fi scan: an active BLE scan sends
      * SCAN_REQ, which is a transmission on a radio. The cost is that a device
