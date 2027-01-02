@@ -95,6 +95,14 @@ typedef enum {
 
 hb_room_t hb_store_room(hb_result_t usage, uint32_t used_kb, uint32_t total_kb, uint32_t need_kb,
                         uint32_t *free_kb);
+
+/* Was this failed write the card filling? A write fails for many reasons and only one of them is space, so the caller
+ * that has to say which must not guess from the return alone: an operator told "the card is full" when the write failed
+ * for another reason goes and deletes files that were never the problem. Two facts answer it - the errno the failing
+ * step set (ENOSPC is the filesystem saying so) and the room the volume reported at the moment it failed (measured full
+ * or measured short is the same answer from the other side). Either one is enough; neither is required, because a FAT
+ * layer that reports a short write without setting errno is still a card that filled. */
+bool hb_store_out_of_space(int step_errno, hb_room_t room);
 bool hb_store_name_ok(const char *name);
 
 // fsync the directory that holds `path`, so a rename that put it there survives a power

@@ -8,6 +8,7 @@
 #include "hb_gate.h"
 #include "hb_store.h"
 #include "hb_hal.h"
+#include <errno.h>
 #include "hb_log.h"
 #include "esp_timer.h"
 #include "hb_versions.h"
@@ -428,6 +429,10 @@ static esp_err_t put_file(httpd_req_t *r)
     int left = r->content_len;
     size_t total = 0;
     bool bad = false;
+    /* Which step failed, and with what errno: a write that ran out of space and a write that failed for any other
+     * reason are two different answers to the person uploading, and the combined `fflush || fsync` this replaces could
+     * not tell them apart - nor could it say which of the two steps failed at all (item 41). */
+    int step_errno = 0;
     /* Q222: the record of a remote write named the file and its size, never its bytes, and
      * rename replaces silently - so a first write of a scope token and a swapped one were the
      * same record with different timestamps, and when a device refuses everything because the
@@ -444,18 +449,23 @@ static esp_err_t put_file(httpd_req_t *r)
         const int got = httpd_req_recv(r, buf, (size_t)want);
         if (got <= 0) { bad = true; break; }
         const size_t w = fwrite(buf, 1, (size_t)got, f);
-        if (w != (size_t)got) { bad = true; break; }
+        if (w != (size_t)got) { bad = true; step_errno = errno; break; }
         total += w;
         left -= got;
     }
-    if (!bad && (fflush(f) != 0 || fsync(fileno(f)) != 0)) bad = true;
-    if (fclose(f) != 0) bad = true;
+    if (!bad && fflush(f) != 0) { bad = true; step_errno = errno; }
+    /* The sync is its own step and says so: item 41 is that FAT gives no directory fsync, and a combined
+     * `fflush(f) != 0 || fsync(fileno(f)) != 0` cannot say which of the two failed when one does. */
+    if (!bad && fsync(fileno(f)) != 0) { bad = true; step_errno = errno; }
+    int close_errno = 0;
+    if (fclose(f) != 0) close_errno = errno;
+    if (!bad && close_errno) { bad = true; step_errno = close_errno; }
     if (!bad && total != (size_t)r->content_len) bad = true;
     /* Q378 closed: the digest is part of what the upload is, not a decoration added afterwards: the station compares it with
      * the token it issued. A file whose digest cannot be taken is not stored, so no record can be made without one. */
     char filehex[65] = "";
     if (!bad && hb_crypto_file_sha256(tmp, filehex) != HB_OK) bad = true;
-    if (!bad && rename(tmp, path) != 0) bad = true;
+    if (!bad && rename(tmp, path) != 0) { bad = true; step_errno = errno; }
     /* The bytes are durable but the name is not until the directory is synced - the same
      * gap hb_cap_write fixed next to this instead of on it (Q122). Best effort: FAT on
      * this part may refuse, and a refused fsync is logged rather than turned into a
@@ -478,6 +488,28 @@ static esp_err_t put_file(httpd_req_t *r)
     }
     if (bad) {
         remove(tmp);
+        /* A card that filled mid-write is not the same failure as a write that failed, and the person holding the
+         * phone is the one who has to act: the first is answered by deleting something on the card, the second by
+         * looking at the device. The volume is measured again here because the one that matters is the free space at
+         * the moment of failure, not the space the guard saw before the first byte. The finding names the capture and
+         * that number, so the chain holds the same sentence the client was given. */
+        uint32_t fu = 0, ft = 0, ffree = 0;
+        const hb_result_t fur = hb_hal_storage_usage(&fu, &ft);
+        const hb_room_t froom = hb_store_room(fur, fu, ft,
+                                              (uint32_t)((r->content_len + 1023u) / 1024u), &ffree);
+        if (hb_store_out_of_space(step_errno, froom)) {
+            hb_effect_proof_t fproof;
+            memset(&fproof, 0, sizeof fproof);
+            char fobs[160];
+            snprintf(fobs, sizeof fobs, "inbox/%.64s not stored: the card filled during the write, %u KB free, "
+                     "this needed %u KB", name, (unsigned)ffree, (unsigned)((r->content_len + 1023u) / 1024u));
+            hb_effect_proof_set(&fproof, false, "authority: management_token", fobs);
+            (void)hb_effect_record(HB_EFFECT_CARD_WRITE, 0, "web:inbox", HB_ERR, &fproof);
+            HB_LOGE("web", "%s", fobs);
+            httpd_resp_set_status(r, "507 Insufficient Storage");
+            httpd_resp_sendstr(r, "not stored: the card filled during the write\n");
+            return ESP_OK;
+        }
         HB_LOGE("web", "inbox/%s not stored: %u of %d bytes", name, (unsigned)total, (int)r->content_len);
         httpd_resp_set_status(r, "507 Insufficient Storage");
         httpd_resp_sendstr(r, "not stored\n");

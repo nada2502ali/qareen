@@ -4,6 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <errno.h>
 #include "hb_log.h"
 
 #define OFF_NAME 8
@@ -151,6 +152,12 @@ bool hb_store_sync_dir(const char *path)
     if (!ok) HB_LOGW("store", "directory %s refused fsync: the rename is not durable", dir);
     close(fd);
     return ok;
+}
+
+bool hb_store_out_of_space(int step_errno, hb_room_t room)
+{
+    if (step_errno == ENOSPC) return true;
+    return room == HB_ROOM_FULL || room == HB_ROOM_SHORT;
 }
 
 hb_result_t hb_cap_write(const char *path, const hb_capture_t *c)

@@ -14,11 +14,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include "hb_console.h"
 #include "hb_effect.h"
 #include "hb_netmgr.h"
 #include "hb_lock.h"
 #include "hb_evidence.h"
+#include "hb_store.h"
 #include "hb_config.h"
 #include "hb_gate.h"
 void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
@@ -242,6 +244,20 @@ int main(void)
     check("and the device reports it trusted", hb_trust_state() == HB_TRUST_TRUSTED, true);
     stub_config_erase();
     hb_trust_init();
+
+    /* The card filling mid-write, and the failure that must not be answered as one. hb_store_out_of_space is the one
+     * owner of that question; the four cases below are the two that make it true and the two that keep it from saying
+     * it when the write failed for another reason. */
+    check("a write the filesystem refused with ENOSPC is the card filling",
+          hb_store_out_of_space(ENOSPC, HB_ROOM_OK), true);
+    check("and a write that failed with no errno on a volume measured full is the same answer from the other side",
+          hb_store_out_of_space(0, HB_ROOM_FULL), true);
+    check("and a volume measured short of what this write needed is the same answer again",
+          hb_store_out_of_space(0, HB_ROOM_SHORT), true);
+    check("a permission failure on a volume with room is not the card filling - the operator would delete files that "
+          "were never the problem", hb_store_out_of_space(EACCES, HB_ROOM_OK), false);
+    check("and a volume nobody could measure is neither room nor full, so it does not get the full-card sentence",
+          hb_store_out_of_space(0, HB_ROOM_UNMEASURED), false);
 
     printf("test_store_proofs: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
