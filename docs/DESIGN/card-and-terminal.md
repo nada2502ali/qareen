@@ -93,6 +93,33 @@ permanent secret into the page at all, and it survives a browser with JavaScript
 The case that goes red: a request whose token appears in the query string must be refused, and the check must show the
 old path is dead rather than merely unused.
 
+## The browser path, decided and specified
+
+The token is already out of the URL (`hb_web.c:24`, enforced by `web-tokens` and `web-token-transport`). What does not
+exist is a way for a browser to present it, and the mechanism is now fixed by the owner's delegate: a **one-time code
+exchanged for a session**.
+
+- **The code** is minted on the device, shown on its own screen, six characters from the same alphabet the access
+  point's password uses, and it lives for two minutes or one use, whichever comes first. It is not the management token
+  and cannot be used as one: it is a claim that the person holding the screen is in the room.
+- **The exchange** is a `POST /session` whose body carries the code and nothing else. A code that matches, has not been
+  used and has not expired is answered with `Set-Cookie: qsession=<random 32 hex>; HttpOnly; SameSite=Strict; Path=/`,
+  and the code is burned whether the answer succeeds or not - a code that survives a failed attempt is a code an
+  attacker can guess against.
+- **The session** is held in RAM with the boot, never written to the card or to config, and checked by the same shape as
+  `token_ok()`: a fixed-length compare against the live value, with an empty session never matching. It expires after
+  thirty minutes of no request, and a reboot clears every session, which is the honest cost of not persisting it.
+- **The existing path stays.** `X-Qareen-Token` still works for `curl` and for anything scripted, unchanged; the session
+  is a second door to the same handlers, not a replacement. Both are recorded as the authority they are, so the chain
+  can say which door a card read came through.
+- **What a browser does with it:** open `http://192.168.4.1/`, type the code from the screen into one field, and the page
+  performs the exchange and then fetches with the cookie. No JavaScript is required for the exchange itself if the form
+  posts and the answer is a redirect; the listing then needs only links.
+
+The cases that go red: a code reused twice is refused the second time; an expired code is refused; a session after a
+reboot is refused; and a request carrying a token in the query string is still refused by the existing transport gate,
+which this work must not weaken.
+
 ## Plan, in the order the dependencies allow
 
 1. **The browser path** (item 16's remainder): a page that exchanges a one-time code for a session, the session checked
