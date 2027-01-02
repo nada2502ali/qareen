@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is this queue, which is the only ordering the repository holds: the plan documents it was written from were his working notes and left the repository in `6a37803f`.
 
-83 items: 46 closed, 1 partly done, 36 open, counted from the **State:** line on each item below, at 38c81843.
+83 items: 46 closed, 1 partly done, 36 open, counted from the **State:** line on each item below, at 89a92d31.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
